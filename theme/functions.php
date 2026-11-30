@@ -199,8 +199,7 @@ function yc_handle_form() {
 	if ($post_id) { update_post_meta($post_id, 'yc_nr', $nr); wp_update_post(['ID' => $post_id, 'post_title' => $nr . ' · ' . $subject]); }
 	$headers = ['Content-Type: text/html; charset=UTF-8'];
 	if (!empty($f['email'])) $headers[] = 'Reply-To: ' . (!empty($f['meno']) ? $f['meno'] . ' ' : '') . '<' . $f['email'] . '>';
-	$headers[] = 'Cc: igor.holeczy@yourchoice.sk';
-	wp_mail('silvia.holeczy@yourchoice.sk', '[yourchoice.sk] ' . $nr . ' · ' . $subject, yc_mail_team($kinds[$kind], $f, $nr, count($files), esc_url_raw($back), admin_url('edit.php?post_type=yc_dopyt')), $headers, $paths);
+	wp_mail(yc_notify_email(), '[yourchoice.sk] ' . $nr . ' · ' . $subject, yc_mail_team($kinds[$kind], $f, $nr, count($files), esc_url_raw($back), admin_url('edit.php?post_type=yc_dopyt')), $headers, $paths);
 
 	if (!empty($f['email']) && $kind !== 'zavolajte') {
 		list($csubj, $chtml) = yc_mail_customer($kind, $f, $nr, count($files));
