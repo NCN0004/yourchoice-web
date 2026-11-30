@@ -206,3 +206,16 @@ add_action('init', function () {
 	if (get_option('yc_favicon_md5') === md5_file($src) && is_file($dst)) return;
 	if (@copy($src, $dst)) update_option('yc_favicon_md5', md5_file($src), false);
 }, 20);
+
+/* Bezpečnosť (30. 11. 2026): vypnuté komentáre, spätné odkazy a XML-RPC – web ich nepoužíva, roboty ich zneužívajú na spam. */
+add_filter('comments_open', '__return_false', 20);
+add_filter('pings_open', '__return_false', 20);
+add_filter('comments_array', '__return_empty_array', 10);
+add_filter('xmlrpc_enabled', '__return_false');
+add_filter('xmlrpc_methods', function () { return []; });
+add_filter('wp_headers', function ($h) { unset($h['X-Pingback']); return $h; });
+add_filter('rest_endpoints', function ($e) {
+	if (!is_user_logged_in()) { unset($e['/wp/v2/comments'], $e['/wp/v2/comments/(?P<id>[\d]+)'], $e['/wp/v2/users'], $e['/wp/v2/users/(?P<id>[\d]+)']); }
+	return $e;
+});
+add_action('admin_menu', function () { remove_menu_page('edit-comments.php'); });

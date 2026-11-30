@@ -133,6 +133,10 @@ function yc_spam_reason($kind) {
 	if ($ref && !preg_match('/(^|\.)yourchoice\.sk$/', $ref)) return 'cudzí odkazujúci web';
 	$txt = strtolower(implode(' ', array_map(function ($v) { return is_string($v) ? $v : ''; }, $_POST)));
 	if (preg_match_all('#https?://#', $txt) > 2) return 'veľa odkazov';
+	foreach (['meno', 'firma', 'telefon', 'jazyk', 'jazyky', 'sluzba', 'termin'] as $k) {
+		if (isset($_POST[$k]) && is_string($_POST[$k]) && preg_match('~https?://|www\.|\$\d|promo ?code~i', $_POST[$k])) return 'odkaz alebo reklama v políčku ' . $k;
+	}
+	if (preg_match('/[\x{0400}-\x{04FF}\x{4E00}-\x{9FFF}\x{0600}-\x{06FF}]/u', $txt)) return 'cudzie písmo';
 	if (preg_match('/\b(seo|backlink|crypto|bitcoin|casino|viagra|loan offer|guest post)\b/', $txt)) return 'reklamné slová';
 	$ip = preg_replace('/[^0-9a-f:.]/i', '', $_SERVER['REMOTE_ADDR'] ?? '');
 	$key = 'yc_rl_' . md5($ip);

@@ -46,8 +46,10 @@ function yc_mail_customer($kind, $f, $nr, $nfiles) {
 		$subject = 'Váš dopyt č. ' . $nr . ' sme prijali – Your Choice';
 	}
 	$rows = ['Číslo dopytu' => $nr];
-	$map = ['firma' => 'Firma', 'jazyk' => 'Jazyk', 'jazyky' => 'Jazyky', 'sluzba' => 'Služba', 'termin' => 'Želaný termín', 'telefon' => 'Telefón', 'sprava' => 'Vaša správa'];
-	foreach ($map as $k => $l) if (!empty($f[$k])) $rows[$l] = $k === 'sprava' ? wp_trim_words($f[$k], 60, ' …') : $f[$k];
+	// Bezpečnosť: do potvrdenia pre klienta nevkladáme voľný text z formulára (meno, firma, telefón, správa),
+	// aby roboty nemohli cez naše potvrdenie posielať reklamu na cudzie adresy.
+	$map = ['jazyk' => 'Jazyk', 'jazyky' => 'Jazyky', 'sluzba' => 'Služba', 'termin' => 'Želaný termín'];
+	foreach ($map as $k => $l) if (!empty($f[$k]) && mb_strlen($f[$k]) <= 60 && !preg_match('~https?://|www\.|@~i', $f[$k])) $rows[$l] = $f[$k];
 	if ($nfiles) $rows['Priložené súbory'] = $nfiles . ($nfiles === 1 ? ' súbor' : ($nfiles < 5 ? ' súbory' : ' súborov'));
 	$st = '';
 	foreach ($steps as $i => $s) {
