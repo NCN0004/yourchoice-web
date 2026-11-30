@@ -120,12 +120,41 @@ add_action('admin_init', function () {
 /* Form handler */
 add_action('admin_post_nopriv_yc_form', 'yc_handle_form');
 add_action('admin_post_yc_form', 'yc_handle_form');
+/* Ochrana formulárov pred robotmi: vráti dôvod, prečo ide o spam, alebo ''. */
+function yc_spam_reason($kind) {
+	if (!empty($_POST['yc_web'])) return 'pasca (skryté pole)';
+	if (($_POST['yc_js'] ?? '') !== 'ok') return 'bez JavaScriptu';
+	$dt = isset($_POST['yc_dt']) ? (int) $_POST['yc_dt'] : -1;
+	$ix = isset($_POST['yc_ix']) ? (int) $_POST['yc_ix'] : -1;
+	if ($dt < 0 || $ix < 0) return 'chýba kontrolný údaj';
+	if ($dt < 4) return 'odoslané príliš rýchlo (' . $dt . ' s)';
+	if ($ix < 2) return 'bez písania/klikania vo formulári';
+	$ref = wp_parse_url((string) wp_get_referer(), PHP_URL_HOST);
+	if ($ref && !preg_match('/(^|\.)yourchoice\.sk$/', $ref)) return 'cudzí odkazujúci web';
+	$txt = strtolower(implode(' ', array_map(function ($v) { return is_string($v) ? $v : ''; }, $_POST)));
+	if (preg_match_all('#https?://#', $txt) > 2) return 'veľa odkazov';
+	if (preg_match('/\b(seo|backlink|crypto|bitcoin|casino|viagra|loan offer|guest post)\b/', $txt)) return 'reklamné slová';
+	$ip = preg_replace('/[^0-9a-f:.]/i', '', $_SERVER['REMOTE_ADDR'] ?? '');
+	$key = 'yc_rl_' . md5($ip);
+	$n = (int) get_transient($key);
+	if ($n >= 5) return 'priveľa dopytov z jednej adresy';
+	set_transient($key, $n + 1, HOUR_IN_SECONDS);
+	return '';
+}
+function yc_spam_log($why) {
+	$log = get_option('yc_spam_log', []);
+	if (!is_array($log)) $log = [];
+	array_unshift($log, ['t' => current_time('mysql'), 'why' => $why, 'email' => sanitize_text_field(wp_unslash($_POST['email'] ?? ''))]);
+	update_option('yc_spam_log', array_slice($log, 0, 50), false);
+}
+
 function yc_handle_form() {
 	$kinds = ['rychly' => 'Rýchly dopyt', 'cennik' => 'Žiadosť o cenník', 'zavolajte' => 'Zavolajte mi', 'kontakt' => 'Dopyt z kontaktného formulára'];
 	$kind = isset($_POST['yc_kind'], $kinds[$_POST['yc_kind']]) ? $_POST['yc_kind'] : 'kontakt';
 	$back = wp_get_referer() ?: home_url('/');
 	// spam protection: honeypot + JS token
-	if (!empty($_POST['yc_web']) || ($_POST['yc_js'] ?? '') !== 'ok') { wp_safe_redirect(home_url('/dakujeme/?typ=' . $kind)); exit; }
+	$spam = yc_spam_reason($kind);
+	if ($spam) { yc_spam_log($spam); wp_safe_redirect(home_url('/dakujeme/?typ=' . $kind)); exit; }
 	$f = [];
 	foreach (['meno', 'firma', 'email', 'telefon', 'jazyk', 'jazyky', 'sluzba', 'termin'] as $k) {
 		if (isset($_POST[$k])) $f[$k] = sanitize_text_field(wp_unslash($_POST[$k]));
@@ -185,3 +214,13 @@ add_filter('manage_yc_dopyt_posts_columns', function ($c) { return ['cb' => $c['
 require_once __DIR__ . '/inc-extra.php';
 require_once __DIR__ . '/inc-seo.php';
 require_once __DIR__ . '/inc-mail.php';
+
+/* V zozname Dopytov ukáž, koľko robotov formuláre zastavili. */
+add_action('admin_notices', function () {
+	$s = function_exists('get_current_screen') ? get_current_screen() : null;
+	if (!$s || $s->id !== 'edit-yc_dopyt') return;
+	$log = get_option('yc_spam_log', []);
+	echo '<div class="notice notice-info"><p><b>Ochrana pred spamom je zapnutá.</b> Zastavené pokusy robotov: ' . (is_array($log) ? count($log) : 0) . ' (zobrazuje sa posledných 10).</p>';
+	if ($log) { echo '<ul style="margin:0 0 8px 18px;list-style:disc">'; foreach (array_slice($log, 0, 10) as $r) echo '<li>' . esc_html($r['t'] . ' – ' . ($r['email'] ?: 'bez e-mailu') . ' – ' . $r['why']) . '</li>'; echo '</ul>'; }
+	echo '</div>';
+});

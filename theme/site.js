@@ -35,6 +35,9 @@
   });
   document.querySelectorAll('form[data-yc-form]').forEach(function (f) {
     var t = f.querySelector('input[name="yc_js"]'); if (t) t.value = 'ok';
+    var t0 = Date.now(), ix = 0;
+    ['keydown', 'pointerdown', 'touchstart', 'paste'].forEach(function (ev) { f.addEventListener(ev, function () { ix++; }, { passive: true }); });
+    var add = function (n) { var i = f.querySelector('input[name="' + n + '"]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = n; f.appendChild(i); } return i; };
     f.querySelectorAll('input[type="file"]').forEach(function (inp) {
       inp.addEventListener('change', function () {
         var lab = inp.closest('label'); var span = lab && lab.querySelector('span[style*="dashed"]');
@@ -42,6 +45,7 @@
       });
     });
     f.addEventListener('submit', function () {
+      add('yc_dt').value = Math.round((Date.now() - t0) / 1000); add('yc_ix').value = ix;
       var b = f.querySelector('button[type="submit"]'); if (b) { b.disabled = true; b.textContent = 'Odosielam…'; }
       if (window.gtag) gtag('event', 'form_odoslanie', { formular: f.dataset.ycForm });
     });
