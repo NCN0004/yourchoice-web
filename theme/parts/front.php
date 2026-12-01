@@ -15,6 +15,7 @@
 <a href="#kontakt" style="background: #14213D; color: #FFFFFF; text-decoration: none; padding: 16px 26px; border-radius: 14px; font-weight: 700; font-size: 17px; min-height: 48px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px">Napíšte nám – kontaktný formulár<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E1B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg></a>
 <a href="tel:+421915343261" style="font-weight: 600; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; min-height: 48px">alebo zavolajte +421 915 343 261</a>
 </div>
+<a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>" class="yc-heroiso" aria-label="Certifikované podľa ISO 17100 a ISO 9001 – viac o certifikátoch"><img src="<?php echo esc_url(get_template_directory_uri() . '/iso/17100-SK.png'); ?>" width="74" height="52" alt="ISO 17100"><img src="<?php echo esc_url(get_template_directory_uri() . '/iso/9001-SK.png'); ?>" width="74" height="52" alt="ISO 9001"><span><b>Certifikovaná prekladateľská agentúra</b><br>ISO 17100 a ISO 9001 · nezávislý audit · platné do 2029</span></a>
 </div>
 
 <!-- quick quote card -->
