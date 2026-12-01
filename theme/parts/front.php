@@ -61,7 +61,7 @@
 <article style="background: #FFFFFF; border: 1px solid #ECE7DC; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
 <span style="width: 52px; height: 52px; border-radius: 16px; background: #FDEBD3; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z M9 12h7 M9 16h7 M9 8h4"></path></svg></span>
 <h3 style="margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2">Odborné preklady</h3>
-<p style="margin: 0; color: #4A5468; line-height: 1.6">Zmluvy, výročné správy, technické a finančné texty. Prekladateľ z odboru, CAT nástroje, jednotná terminológia.</p>
+<p style="margin: 0; color: #4A5468; line-height: 1.6">Zmluvy, výročné správy, technické a finančné texty. Kvalifikovaný prekladateľ, CAT nástroje, jednotná terminológia.</p>
 <div style="margin-top: auto; padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #F0ECE3"><span style="font-weight: 700">od 18,50 € / NS <small style="font-weight: 500; color: #4A5468">bez DPH</small></span><a href="#kontakt" style="font-weight: 600; font-size: 15px; color: #B8650A">Dopyt →</a></div>
 </article>
 
@@ -127,7 +127,7 @@
 <!-- INDUSTRIES -->
 <section id="odvetvia" style="max-width: 1200px; margin: 0 auto; padding: 40px 24px; display: flex; flex-direction: column; gap: 22px">
 <span style="font-weight: 700; color: #D9840F; font-size: 14px; letter-spacing: 0.08em">ODVETVIA</span>
-<h2 style="margin: 0; font-size: 40px; font-weight: 800">Hovoríme jazykom vášho odboru</h2>
+<h2 style="margin: 0; font-size: 40px; font-weight: 800">Prekladáme texty z týchto odvetví</h2>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px">
 <div style="background: #FFFFFF; border: 1px solid #ECE7DC; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><b>Právo a zmluvy</b><span style="font-size: 14px; color: #4A5468">zmluvy, stanovy, súdne podania</span></div>
 <div style="background: #FFFFFF; border: 1px solid #ECE7DC; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><b>Stavebníctvo a infraštruktúra</b><span style="font-size: 14px; color: #4A5468">správy dozoru, projekty, tendre</span></div>
