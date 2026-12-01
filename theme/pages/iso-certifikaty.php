@@ -7,13 +7,13 @@ $pdf = function ($f) use ($u) { return esc_url($u . rawurlencode($f)); }; ?>
   <img src="<?php echo esc_url($u . '17100-SK.png'); ?>" width="200" height="140" alt="Odznak certifikátu ISO 17100" loading="lazy">
   <div><h2 style="margin-top:0">ISO 17100:2015</h2><p><b>Norma špeciálne pre prekladateľské služby.</b> Overuje, kto smie prekladať, ako vyberáme prekladateľov a ako prebieha zákazka od dopytu po odovzdanie.</p>
   <p class="yc-meta">Certifikát č. TPS 00226 · platný do 19. 10. 2029</p>
-  <p><a href="<?php echo $pdf('TPS00126_ISO 17100_SK_CeMS certifikát_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('TPS00126_ISO 17100_EN_CeMS certifikát_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
+  <p><a href="<?php echo $pdf('TPS00126_ISO-17100_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('TPS00126_ISO-17100_EN_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
  </section>
  <section class="yc-card yc-iso-c">
   <img src="<?php echo esc_url($u . '9001-SK.png'); ?>" width="200" height="140" alt="Odznak certifikátu ISO 9001" loading="lazy">
   <div><h2 style="margin-top:0">ISO 9001:2015</h2><p><b>Svetovo najrozšírenejšia norma riadenia kvality.</b> Overuje, že máme popísané postupy, pracujeme podľa nich, vyhodnocujeme spätnú väzbu klientov a priebežne sa zlepšujeme.</p>
   <p class="yc-meta">Certifikát č. QMS 06926 · platný do 19. 10. 2029</p>
-  <p><a href="<?php echo $pdf('QMS02126_ISO 9001_SK_CeMS certifikát_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('QMS02126_ISO 9001_EN_CeMS certifikát_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
+  <p><a href="<?php echo $pdf('QMS02126_ISO-9001_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('QMS02126_ISO-9001_EN_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
  </section>
 </div>
 
