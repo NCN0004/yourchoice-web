@@ -36,6 +36,7 @@
 <div style="display: flex; flex-wrap: wrap; gap: 14px 44px; align-items: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; color: #6B7385">
 <span>Slovenská pošta</span><span>Arcadis</span><span>ADROC Tech</span><span>ELPAM real</span>
 </div>
+<a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>" class="yc-isobar"><img src="<?php echo esc_url(get_template_directory_uri() . '/iso/17100-SK.png'); ?>" width="100" height="70" alt="Certifikát ISO 17100" loading="lazy"><img src="<?php echo esc_url(get_template_directory_uri() . '/iso/9001-SK.png'); ?>" width="100" height="70" alt="Certifikát ISO 9001" loading="lazy"><span><b>Certifikované podľa ISO 17100 a ISO 9001</b><br>Medzinárodné normy pre preklady a kvalitu, platné do 2029. Čo to pre vás znamená →</span></a>
 </section>
 
 <!-- NUMBERS -->

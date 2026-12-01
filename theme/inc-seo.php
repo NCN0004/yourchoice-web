@@ -127,7 +127,7 @@ add_action('template_redirect', function () {
 		header('Content-Type: text/plain; charset=UTF-8');
 		$u = function ($s) { return home_url('/' . $s . '/'); };
 		$t = "# Your Choice – preklady pre firmy\n\n";
-		$t .= "> Your Choice – jazykové služby, s.r.o. je prekladateľská agentúra z Trnavy (Slovensko) pre firmy z Trnavy, Bratislavy, Pezinka, Hlohovca, Piešťan, Senice a celého Slovenska. Robí odborné a úradné preklady pre firmy, úrady a organizácie v 25 jazykoch, s 22-ročnou praxou. Cenovú ponuku posiela do 24 hodín v pracovné dni.\n\n";
+		$t .= "> Your Choice – jazykové služby, s.r.o. je prekladateľská agentúra z Trnavy (Slovensko) s certifikátmi ISO 17100 a ISO 9001 (platné do 19. 10. 2029) pre firmy z Trnavy, Bratislavy, Pezinka, Hlohovca, Piešťan, Senice a celého Slovenska. Robí odborné a úradné preklady pre firmy, úrady a organizácie v 25 jazykoch, s 22-ročnou praxou. Cenovú ponuku posiela do 24 hodín v pracovné dni.\n\n";
 		$t .= "## Kľúčové fakty\n\n";
 		$t .= "- Odborný preklad: od 18,50 € za normostranu bez DPH (normostrana = 1 800 znakov vrátane medzier). Bez príplatku za odborný text.\n";
 		$t .= "- Úradný preklad s pečiatkou úradného prekladateľa: od 25 € za normostranu bez DPH.\n";
