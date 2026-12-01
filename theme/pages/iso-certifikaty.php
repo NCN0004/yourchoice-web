@@ -1,5 +1,5 @@
 <?php $u = get_template_directory_uri() . '/iso/'; $k = yc_anchor('kontakt');
-$pdf = function ($f) use ($u) { return esc_url($u . rawurlencode($f)); }; ?>
+$pdf = function ($f) { return esc_url(home_url('/certifikaty/' . $f)); }; ?>
 <p class="yc-answer">Your Choice – jazykové služby, s.r.o. má dva medzinárodné certifikáty: <b>ISO 17100</b> pre prekladateľské služby a <b>ISO 9001</b> pre riadenie kvality. Vydal ich nezávislý certifikačný orgán CeMS, s.r.o. a platia od 20. 10. 2026 do 19. 10. 2029.</p>
 
 <div class="yc-iso">

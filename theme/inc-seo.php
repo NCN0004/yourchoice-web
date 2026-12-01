@@ -68,6 +68,7 @@ add_filter('robots_txt', function ($out) {
 add_action('init', function () {
 	add_rewrite_rule('^sitemap\.xml$', 'index.php?yc_file=sitemap', 'top');
 	add_rewrite_rule('^llms\.txt$', 'index.php?yc_file=llms', 'top');
+	add_rewrite_rule('^certifikaty/([A-Za-z0-9_.-]+\.pdf)$', 'index.php?yc_iso=$matches[1]', 'top');
 });
 add_filter('query_vars', function ($v) { $v[] = 'yc_file'; return $v; });
 /* Záloha: niektoré servery /sitemap.xml neprepustia cez prepisovacie pravidlá – rozpoznáme ju priamo z adresy. */
@@ -219,3 +220,20 @@ add_action('init', function () {
 	$f = ABSPATH . 'google0ea1a51d979e7e18.html';
 	if (!is_file($f)) @file_put_contents($f, 'google-site-verification: google0ea1a51d979e7e18.html');
 }, 21);
+
+/* /certifikaty/<subor>.pdf – stiahnutie ISO certifikátu */
+add_filter('query_vars', function ($v) { $v[] = 'yc_iso'; return $v; });
+add_action('template_redirect', function () {
+	$n = get_query_var('yc_iso');
+	if (!$n && preg_match('#^/certifikaty/([A-Za-z0-9_.-]+\.pdf)$#', strtok($_SERVER['REQUEST_URI'] ?? '', '?'), $m)) $n = $m[1];
+	if (!$n) return;
+	$d = include __DIR__ . '/iso-pdf-data.php';
+	if (!isset($d[$n])) return;
+	status_header(200);
+	header('Content-Type: application/pdf');
+	header('Content-Disposition: inline; filename="' . $n . '"');
+	header('Cache-Control: public, max-age=604800');
+	header('X-Robots-Tag: noindex');
+	echo base64_decode($d[$n]);
+	exit;
+}, 0);
