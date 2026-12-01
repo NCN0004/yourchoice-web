@@ -20,6 +20,7 @@
 <a href="<?php echo yc_anchor('odvetvia'); ?>" style="text-decoration: none">Odvetvia</a>
 <a href="<?php echo yc_anchor('proces'); ?>" style="text-decoration: none">Ako pracujeme</a>
 <a href="<?php echo esc_url(home_url('/referencie/')); ?>" style="text-decoration: none">Referencie</a>
+<?php if (!yc_is_en()): ?><a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>" class="yc-navi" title="Certifikované podľa ISO 17100 a ISO 9001"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2E9E6A"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>ISO certifikáty</a><?php endif; ?>
 <a href="<?php echo esc_url(home_url('/novinky/')); ?>" style="text-decoration: none">Odborné novinky</a>
 <a href="<?php echo yc_anchor('kontakt'); ?>" style="text-decoration: none">Kontakt</a>
 <?php if (yc_is_en()): ?><a href="<?php echo esc_url(home_url('/')); ?>" lang="sk" style="text-decoration: none; font-weight: 700">SK</a><?php else: ?><a href="<?php echo esc_url(home_url('/en/')); ?>" lang="en" aria-label="English version" style="text-decoration: none; font-weight: 700">EN</a><?php endif; ?>
@@ -33,6 +34,7 @@
 <a href="<?php echo yc_anchor('odvetvia'); ?>">Odvetvia</a>
 <a href="<?php echo yc_anchor('proces'); ?>">Ako pracujeme</a>
 <a href="<?php echo esc_url(home_url('/referencie/')); ?>">Referencie</a>
+<?php if (!yc_is_en()): ?><a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>">ISO certifikáty ✓</a><?php endif; ?>
 <a href="<?php echo esc_url(home_url('/novinky/')); ?>">Odborné novinky</a>
 <a href="<?php echo yc_anchor('kontakt'); ?>">Kontakt</a>
 <a href="tel:+421915343261">+421 915 343 261</a>

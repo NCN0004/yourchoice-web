@@ -8,12 +8,14 @@ $pdf = function ($f) { return esc_url(home_url('/certifikaty/' . $f)); }; ?>
   <div><h2 style="margin-top:0">ISO 17100:2015</h2><p><b>Norma špeciálne pre prekladateľské služby.</b> Overuje, kto smie prekladať, ako vyberáme prekladateľov a ako prebieha zákazka od dopytu po odovzdanie.</p>
   <p class="yc-meta">Certifikát č. TPS 00226 · platný do 19. 10. 2029</p>
   <p><a href="<?php echo $pdf('TPS00126_ISO-17100_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('TPS00126_ISO-17100_EN_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
+  <a class="yc-iso-doc" href="<?php echo $pdf('TPS00126_ISO-17100_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener" aria-label="Otvoriť certifikát ISO 17100 (PDF)"><img src="<?php echo esc_url($u . 'cert-17100-SK.jpg'); ?>" width="600" height="847" alt="Certifikát ISO 17100 pre Your Choice – jazykové služby, s.r.o." loading="lazy"><span>Zobraziť certifikát</span></a>
  </section>
  <section class="yc-card yc-iso-c">
   <img src="<?php echo esc_url($u . '9001-SK.png'); ?>" width="200" height="140" alt="Odznak certifikátu ISO 9001" loading="lazy">
   <div><h2 style="margin-top:0">ISO 9001:2015</h2><p><b>Svetovo najrozšírenejšia norma riadenia kvality.</b> Overuje, že máme popísané postupy, pracujeme podľa nich, vyhodnocujeme spätnú väzbu klientov a priebežne sa zlepšujeme.</p>
   <p class="yc-meta">Certifikát č. QMS 06926 · platný do 19. 10. 2029</p>
   <p><a href="<?php echo $pdf('QMS02126_ISO-9001_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certifikát (PDF, SK)</a> · <a href="<?php echo $pdf('QMS02126_ISO-9001_EN_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener">Certificate (PDF, EN)</a></p></div>
+  <a class="yc-iso-doc" href="<?php echo $pdf('QMS02126_ISO-9001_SK_CeMS-certifikat_scan.pdf'); ?>" target="_blank" rel="noopener" aria-label="Otvoriť certifikát ISO 9001 (PDF)"><img src="<?php echo esc_url($u . 'cert-9001-SK.jpg'); ?>" width="600" height="847" alt="Certifikát ISO 9001 pre Your Choice – jazykové služby, s.r.o." loading="lazy"><span>Zobraziť certifikát</span></a>
  </section>
 </div>
 
