@@ -33,11 +33,17 @@ function yc_pages() {
 	];
 	$p['novinky'] = ['Odborné novinky pre firmy', 'Praktické články o prekladoch pre firmy: anglické zmluvy, dokumenty pre zahraničných zamestnancov, AI a strojový preklad.'];
 	foreach (yc_articles() as $s => $a) $p[$s] = [$a['t'], $a['d']];
+	$p['en/iso-certification'] = ['ISO 17100 and ISO 9001 certified translations', 'Your Choice is certified to ISO 17100 (translation services) and ISO 9001 (quality management), valid until 19 October 2029. What it means for you.'];
+	$p['en/prices'] = ['Translation prices for companies 2026', 'Translation prices for companies in Slovakia: specialised translation from €18.50 per standard page, certified from €25. Volume discounts and express service.'];
+	$p['en/translation-agency-bratislava'] = ['Translation agency for companies in Bratislava', 'Specialised and certified translations for companies in Bratislava: contracts, technical documents, HR. ISO 17100 certified, quote within 24 hours.'];
+	$p['en/translation-agency-trnava'] = ['Translation agency in Trnava for companies', 'Translation agency based in Trnava: specialised and certified translations for companies in Trnava, Piešťany, Hlohovec, Senica and Pezinok. ISO 17100.'];
 	$p['en'] = ['Translation services for companies in Slovakia', 'Specialised and certified translations to and from Slovak for companies: contracts, technical documents, HR, websites. 15 languages, quote within 24 h.'];
 	foreach (yc_landing() as $s => $x) $p[$s] = [$x['t'], $x['d']];
 	return $p;
 }
-function yc_is_en() { $pg = (string) get_query_var('yc_page'); return $pg === 'en' || strpos($pg, 'en/') === 0; }
+/* Anglické statické stránky a ich slovenské náprotivky (hreflang, prepínač jazyka). */
+function yc_en_pairs() { return ['en/iso-certification' => 'iso-certifikaty', 'en/prices' => 'cennik', 'en/translation-agency-bratislava' => 'preklady-bratislava', 'en/translation-agency-trnava' => 'preklady-trnava']; }
+function yc_is_en() { if (get_query_var('yc_thanks') && ($_GET['typ'] ?? '') === 'en') return true; $pg = (string) get_query_var('yc_page'); return $pg === 'en' || strpos($pg, 'en/') === 0; }
 function yc_email() { return yc_notify_email(); }
 function yc_articles() {
 	return [
@@ -78,7 +84,7 @@ add_action('wp_head', function () {
 add_filter('pre_get_document_title', function ($t) {
 	$pg = get_query_var('yc_page'); $pages = yc_pages();
 	if ($pg && isset($pages[$pg])) { $t = $pages[$pg][0]; return mb_strlen($t) > 50 ? $t : $t . ' | Your Choice'; }
-	if (get_query_var('yc_thanks')) return 'Ďakujeme | Your Choice';
+	if (get_query_var('yc_thanks')) return yc_is_en() ? 'Thank you | Your Choice' : 'Ďakujeme | Your Choice';
 	if (is_front_page()) return 'Preklady pre firmy – odborné a úradné | Your Choice';
 	return $t;
 });
@@ -154,7 +160,7 @@ function yc_spam_log($why) {
 }
 
 function yc_handle_form() {
-	$kinds = ['rychly' => 'Rýchly dopyt', 'cennik' => 'Žiadosť o cenník', 'zavolajte' => 'Zavolajte mi', 'kontakt' => 'Dopyt z kontaktného formulára'];
+	$kinds = ['rychly' => 'Rýchly dopyt', 'cennik' => 'Žiadosť o cenník', 'zavolajte' => 'Zavolajte mi', 'kontakt' => 'Dopyt z kontaktného formulára', 'en' => 'Dopyt z anglickej verzie (EN)'];
 	$kind = isset($_POST['yc_kind'], $kinds[$_POST['yc_kind']]) ? $_POST['yc_kind'] : 'kontakt';
 	$back = wp_get_referer() ?: home_url('/');
 	// spam protection: honeypot + JS token
@@ -207,7 +213,7 @@ function yc_handle_form() {
 	wp_mail(yc_notify_email(), '[yourchoice.sk] ' . $nr . ' · ' . $subject, yc_mail_team($kinds[$kind], $f, $nr, count($files), esc_url_raw($back), admin_url('edit.php?post_type=yc_dopyt')), $headers, $paths);
 
 	if (!empty($f['email']) && $kind !== 'zavolajte') {
-		list($csubj, $chtml) = yc_mail_customer($kind, $f, $nr, count($files));
+		list($csubj, $chtml) = $kind === 'en' ? yc_mail_customer_en($nr, count($files)) : yc_mail_customer($kind, $f, $nr, count($files));
 		wp_mail($f['email'], $csubj, $chtml, ['Content-Type: text/html; charset=UTF-8', 'Reply-To: Your Choice <' . yc_notify_email() . '>']);
 	}
 	wp_safe_redirect(home_url('/dakujeme/?typ=' . $kind));
@@ -229,3 +235,9 @@ add_action('admin_notices', function () {
 	if ($log) { echo '<ul style="margin:0 0 8px 18px;list-style:disc">'; foreach (array_slice($log, 0, 10) as $r) echo '<li>' . esc_html($r['t'] . ' – ' . ($r['email'] ?: 'bez e-mailu') . ' – ' . $r['why']) . '</li>'; echo '</ul>'; }
 	echo '</div>';
 });
+
+/* FAQ blok s FAQPage schémou (používajú anglické stránky). */
+function yc_faq($items) {
+	foreach ($items as $f) echo '<details class="yc-card"><summary style="font-weight:700;cursor:pointer">' . esc_html($f[0]) . '</summary><p style="margin-bottom:0">' . esc_html($f[1]) . '</p></details>';
+	echo '<script type="application/ld+json">' . wp_json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(function ($f) { return ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]]; }, $items)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>';
+}

@@ -1,0 +1,10 @@
+<?php $C = [
+ 'in' => 'in Bratislava',
+ 'intro' => 'We translate for companies, law firms, shared service centres and organisations in Bratislava. Our office is in Trnava, 45 minutes from Bratislava, and most jobs are handled electronically without meeting in person. We are <b>certified to ISO 17100 and ISO 9001</b>.',
+ 'items' => ['contracts, NDAs and terms and conditions for foreign partners', 'annual reports, financial statements and reports for the parent company', 'tender documents and EU-funded project documentation', 'internal policies, compliance and HR documents', 'websites, e-shops and marketing texts', 'certified translations for the Business Register, courts and banks'],
+ 'why' => [['No travelling', 'Send documents by e-mail or the form below and receive the translation electronically. For a certified translation, simply post us the original.'], ['Prices without the Bratislava premium', 'Specialised translation from €18.50 per standard page, with no surcharge for specialised text and 10% off from 10 pages.'], ['One contact', 'One project manager handles your whole job, in English. No need to explain everything again.']],
+ 'localh' => 'For Bratislava companies',
+ 'local' => [['Shared service centres', 'We translate internal procedures, training materials and policies into several languages at once, with one shared glossary.'], ['Law firms', 'Contracts, powers of attorney and court filings are translated by a translator who focuses on law. We sign an NDA before you send documents.']],
+ 'faq' => [['Do we need to come to Trnava?', 'No. Almost everything is handled by e-mail. For certified translations we need the original or a copy, which you can send by post; we return the translation by post or you can collect it in Trnava by appointment.'], ['How fast can you deliver?', 'Express service within 24 hours for up to 5 standard pages (+50%). We give you the deadline together with the price.'], ['Which languages do you cover?', '15 languages, always in combination with Slovak. Most often English, German, Hungarian, Polish and Czech.']],
+];
+include get_template_directory() . '/parts/en-city.php';

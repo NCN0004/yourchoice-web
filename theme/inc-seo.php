@@ -108,6 +108,7 @@ add_action('template_redirect', function () {
 		$pairs = [];
 		foreach ($L as $s => $x) if (!empty($x['sk'])) { $pairs[$s] = $x['sk']; $pairs[$x['sk']] = $s; }
 		$pairs[''] = 'en'; $pairs['en'] = '';
+		foreach (yc_en_pairs() as $es => $ss) { $pairs[$es] = $ss; $pairs[$ss] = $es; }
 		echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 		echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
 		foreach (yc_public_pages() as $s => $pr) {
@@ -148,6 +149,9 @@ add_action('template_redirect', function () {
 			foreach (yc_landing() as $s => $x) if ($x['g'] === $g) $rows[] = '- [' . $x['t'] . '](' . $u($s) . '): ' . $x['d'];
 			if ($rows) $t .= "## $name\n\n" . implode("\n", $rows) . "\n\n";
 		}
+		$t .= "## English pages (for international companies in Slovakia)\n\n- [Translation services for companies in Slovakia](" . $u('en') . "): overview, ISO certification, prices, quote form\n";
+		foreach (yc_en_pairs() as $es => $ss) if (isset(yc_pages()[$es])) $t .= '- [' . yc_pages()[$es][0] . '](' . $u($es) . '): ' . yc_pages()[$es][1] . "\n";
+		$t .= "\n";
 		$t .= "## Odborné články\n\n";
 		foreach (yc_articles() as $s => $a) $t .= '- [' . $a['t'] . '](' . $u($s) . '): ' . $a['d'] . "\n";
 		echo $t;

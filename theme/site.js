@@ -40,13 +40,13 @@
     var add = function (n) { var i = f.querySelector('input[name="' + n + '"]'); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = n; f.appendChild(i); } return i; };
     f.querySelectorAll('input[type="file"]').forEach(function (inp) {
       inp.addEventListener('change', function () {
-        var lab = inp.closest('label'); var span = lab && lab.querySelector('span[style*="dashed"]');
+        var lab = inp.closest('label'); var span = lab && lab.querySelector('span[style*="dashed"], .yc-enq-file');
         if (span && inp.files.length) { var n = Array.prototype.map.call(inp.files, function (x) { return x.name; }).join(', '); var txt = span.querySelector('.yc-fn') || document.createElement('b'); txt.className = 'yc-fn'; txt.style.cssText = 'display:block;color:#14213D;word-break:break-all'; txt.textContent = n; span.appendChild(txt); }
       });
     });
     f.addEventListener('submit', function () {
       add('yc_dt').value = Math.round((Date.now() - t0) / 1000); add('yc_ix').value = ix;
-      var b = f.querySelector('button[type="submit"]'); if (b) { b.disabled = true; b.textContent = 'Odosielam…'; }
+      var b = f.querySelector('button[type="submit"]'); if (b) { b.disabled = true; b.textContent = f.dataset.ycForm === 'en' ? 'Sending…' : 'Odosielam…'; }
       if (window.gtag) gtag('event', 'form_odoslanie', { formular: f.dataset.ycForm });
     });
   });

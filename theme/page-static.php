@@ -10,7 +10,7 @@ if ($L) {
 } elseif (isset($A[$pg])) {
 	$kick = 'Odborné novinky · ' . $A[$pg]['min'] . ' min čítania'; $crumb = ['Odborné novinky', home_url('/novinky/')];
 } else {
-	$kick = ['sluzby' => 'Služby a ceny', 'cennik' => 'Cenník 2026', 'kontakt' => 'Kontakt', 'referencie' => 'Klienti o nás', 'iso-certifikaty' => 'Certifikovaná kvalita', 'novinky' => 'Blog o prekladoch pre firmy', 'en' => 'Your Choice · Trnava, Slovakia'][$pg] ?? ($legal ? 'Právne informácie' : 'Your Choice');
+	$kick = ['sluzby' => 'Služby a ceny', 'cennik' => 'Cenník 2026', 'kontakt' => 'Kontakt', 'referencie' => 'Klienti o nás', 'iso-certifikaty' => 'Certifikovaná kvalita', 'novinky' => 'Blog o prekladoch pre firmy', 'en' => 'Your Choice · Trnava, Slovakia', 'en/iso-certification' => 'Certified quality', 'en/prices' => 'Prices 2026', 'en/translation-agency-bratislava' => 'Translation services · Bratislava region', 'en/translation-agency-trnava' => 'Translation services · Trnava region'][$pg] ?? ($legal ? 'Právne informácie' : 'Your Choice');
 	$crumb = null;
 }
 $lead = $L ? $L['lead'] : ($A[$pg]['d'] ?? null);
@@ -25,7 +25,7 @@ get_header(); ?>
    <h1><?php echo esc_html($p[0]); ?></h1>
    <?php if ($lead): ?><p class="yc-hero-lead"><?php echo esc_html($lead); ?></p><?php endif; ?>
    <?php if (!$legal && $pg !== 'kontakt'): ?>
-   <p class="yc-hero-cta"><a class="yc-btn" href="<?php echo $en ? esc_url('mailto:' . yc_email() . '?subject=' . rawurlencode('Translation enquiry')) : yc_anchor('kontakt'); ?>"><?php echo $en ? 'Get a quote within 24 h' : 'Cenová ponuka do 24 h'; ?></a> <a class="yc-hero-tel" href="tel:+421915343261">+421 915 343 261</a></p>
+   <p class="yc-hero-cta"><a class="yc-btn" href="<?php echo $en ? '#quote' : yc_anchor('kontakt'); ?>"><?php echo $en ? 'Get a quote within 24 h' : 'Cenová ponuka do 24 h'; ?></a> <a class="yc-hero-tel" href="tel:+421915343261">+421 915 343 261</a></p>
    <?php endif; ?>
   </div>
   <?php if (!$legal): ?>

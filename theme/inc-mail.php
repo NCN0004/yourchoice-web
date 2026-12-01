@@ -68,6 +68,22 @@ function yc_mail_customer($kind, $f, $nr, $nfiles) {
 	return [$subject, yc_mail_wrap($title . ' – odpovieme do 24 hodín.', $inner)];
 }
 
+/* Potvrdenie pre klienta z anglickej verzie webu. */
+function yc_mail_customer_en($nr, $nfiles) {
+	$rows = ['Enquiry no.' => $nr];
+	if ($nfiles) $rows['Files attached'] = (string) $nfiles;
+	$steps = [['We review your document', 'language, subject, volume and format'], ['You get a price and a deadline', 'within 24 hours on working days, no obligation'], ['We translate', 'and point out any unclear passages in the original before delivery']];
+	$st = '';
+	foreach ($steps as $i => $x) $st .= '<tr><td style="width:34px;vertical-align:top;padding:0 0 12px;"><div style="width:26px;height:26px;border-radius:13px;background:#F59E1B;color:#14213D;font-weight:bold;font-size:14px;line-height:26px;text-align:center;">' . ($i + 1) . '</div></td><td style="vertical-align:top;padding:2px 0 12px;font-size:15px;line-height:1.5;"><strong>' . esc_html($x[0]) . '</strong><br><span style="color:#4A5468;">' . esc_html($x[1]) . '</span></td></tr>';
+	$inner = '<tr><td style="padding:16px 32px 0;font-size:16px;line-height:1.6;"><h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;">We have received your enquiry</h1>'
+		. '<p style="margin:0 0 14px;">Hello,</p><p style="margin:0 0 18px;">Thank you for contacting Your Choice. We will review your document and send you an exact price and deadline within 24 hours on working days. We reply in English.</p></td></tr>'
+		. '<tr><td style="padding:0 32px 18px;">' . yc_mail_rows($rows) . '</td></tr>'
+		. '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 12px;font-size:16px;font-weight:bold;">What happens next</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">' . $st . '</table></td></tr>'
+		. '<tr><td style="padding:4px 32px 18px;font-size:15px;line-height:1.6;color:#4A5468;">Want to add something or send another file? Just reply to this e-mail. If it is urgent, call us on <a href="tel:+421915343261" style="color:#14213D;">+421 915 343 261</a>.</td></tr>'
+		. '<tr><td style="padding:8px 32px 24px;font-size:15px;line-height:1.6;"><p style="margin:0 0 6px;">Kind regards</p><p style="margin:0;"><strong>Janka</strong><br>Project Manager, Your Choice<br>ISO 17100 and ISO 9001 certified</p></td></tr>';
+	return ['Your enquiry ' . $nr . ' has been received – Your Choice', yc_mail_wrap('We will reply within 24 hours.', $inner, false)];
+}
+
 /* Oznámenie pre tím (hello@). */
 function yc_mail_team($kindlabel, $f, $nr, $nfiles, $back, $admin_url) {
 	$rows = ['Číslo dopytu' => $nr, 'Typ' => $kindlabel];

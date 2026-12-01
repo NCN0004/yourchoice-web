@@ -1,0 +1,10 @@
+<?php $C = [
+ 'in' => 'in Trnava and the region',
+ 'intro' => 'Your Choice is a translation agency based in Trnava. We translate for manufacturers, automotive suppliers, construction companies, law firms and institutions in Trnava, Piešťany, Hlohovec, Senica, Pezinok and the rest of Slovakia. We are <b>certified to ISO 17100 and ISO 9001</b>.',
+ 'items' => ['specialised translations of contracts, reports and documentation', 'certified translations with stamp for courts, authorities and the Business Register', 'translations for automotive suppliers and manufacturers in the region', 'documents for foreign employees', 'website and e-shop translations', 'AI translation with expert review for large volumes'],
+ 'why' => [['Close when you need us', 'Our office is on Jazdecká street in Trnava. Paper certified translations can be handed over in person by appointment or sent by post.'], ['22 years of experience', 'We work for companies, authorities and organisations, for example Slovenská pošta and Arcadis.'], ['One contact', 'One project manager handles your whole job and replies in English.']],
+ 'localh' => 'Trnava region',
+ 'local' => [['Automotive and manufacturing', 'Trnava lives with its car plant and suppliers. We know 8D reports, PPAP and work instructions for operators.'], ['Piešťany, Hlohovec, Senica, Pezinok', 'Same prices and the same 24-hour quote across western Slovakia. Most jobs are handled by e-mail.']],
+ 'faq' => [['Can I bring documents in person?', 'Yes. You can bring originals for certified translation to our office on Jazdecká street in Trnava. Please call us first so we can make sure someone is there.'], ['How much does a translation cost?', 'Specialised translation from €18.50 and certified translation from €25 per standard page (1,800 characters), excl. VAT. Volume discounts from 10 pages.'], ['Which languages do you cover?', '15 languages, always in combination with Slovak. Most often English, German, Hungarian, Polish and Czech.']],
+];
+include get_template_directory() . '/parts/en-city.php';
