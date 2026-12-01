@@ -5,7 +5,7 @@
 <div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #ECE7DC; color: #14213D; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2E9E6A"></span>Prijímame zákazky aj na tento týždeň</span>
 <h1 style="margin: 0; font-size: 66px; line-height: 1.02; font-weight: 800; letter-spacing: -0.025em">Jazykový partner pre firmy, ktoré <span style="color: #D9840F">nechcú riskovať</span> chyby v preklade.</h1>
-<p style="margin: 0; font-size: 20px; line-height: 1.6; color: #4A5468; max-width: 580px">Odborné a úradné preklady zmlúv, technickej dokumentácie, webov aj dokumentov pre zamestnancov. 25 jazykov, kvalifikovaný prekladateľ a jeden človek, ktorý sa o vás stará.</p>
+<p style="margin: 0; font-size: 20px; line-height: 1.6; color: #4A5468; max-width: 580px">Odborné a úradné preklady zmlúv, technickej dokumentácie, webov aj dokumentov pre zamestnancov. 15 jazykov, kvalifikovaný prekladateľ a jeden človek, ktorý sa o vás stará.</p>
 <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 16px; font-weight: 500">
 <li style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E9E6A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>Cenová ponuka do 24 hodín</li>
 <li style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E9E6A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>Dôvernosť a NDA</li>
@@ -52,9 +52,9 @@
 <!-- NUMBERS -->
 <section aria-label="Čísla" style="max-width: 1200px; margin: 0 auto; padding: 0 24px">
 <div style="background: #14213D; color: #FFFFFF; border-radius: 24px; padding: 36px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px">
-<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">32 000</span><span style="color: #C9D1E3">preložených strán</span></div>
-<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">25</span><span style="color: #C9D1E3">jazykov</span></div>
-<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">50+</span><span style="color: #C9D1E3">kvalifikovaných prekladateľov</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">32 000+</span><span style="color: #C9D1E3">preložených strán</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">15</span><span style="color: #C9D1E3">jazykov</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">30+</span><span style="color: #C9D1E3">kvalifikovaných prekladateľov</span></div>
 <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; color: #F59E1B">22 rokov</span><span style="color: #C9D1E3">na trhu</span></div>
 </div>
 </section>

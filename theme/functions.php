@@ -33,7 +33,7 @@ function yc_pages() {
 	];
 	$p['novinky'] = ['Odborné novinky pre firmy', 'Praktické články o prekladoch pre firmy: anglické zmluvy, dokumenty pre zahraničných zamestnancov, AI a strojový preklad.'];
 	foreach (yc_articles() as $s => $a) $p[$s] = [$a['t'], $a['d']];
-	$p['en'] = ['Translation services for companies in Slovakia', 'Specialised and certified translations to and from Slovak for companies: contracts, technical documents, HR, websites. 25 languages, quote within 24 h.'];
+	$p['en'] = ['Translation services for companies in Slovakia', 'Specialised and certified translations to and from Slovak for companies: contracts, technical documents, HR, websites. 15 languages, quote within 24 h.'];
 	foreach (yc_landing() as $s => $x) $p[$s] = [$x['t'], $x['d']];
 	return $p;
 }
@@ -69,7 +69,7 @@ add_action('wp_head', function () {
 		echo '<meta name="description" content="' . esc_attr($pages[$pg][1]) . '">' . "
 ";
 	} elseif (yc_is_home()) {
-		echo '<meta name="description" content="Prekladateľská agentúra z Trnavy pre firmy z Trnavy, Bratislavy a okolia: odborné a úradné preklady v 25 jazykoch. Cenová ponuka do 24 hodín.">' . "
+		echo '<meta name="description" content="Prekladateľská agentúra z Trnavy pre firmy z Trnavy, Bratislavy a okolia: odborné a úradné preklady v 15 jazykoch. Cenová ponuka do 24 hodín.">' . "
 ";
 	}
 }, 1);

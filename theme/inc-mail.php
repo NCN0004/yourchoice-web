@@ -18,7 +18,7 @@ function yc_mail_wrap($preheader, $inner, $sign = true) {
 	. 'tel. <a href="tel:+421915343261" style="color:#14213D;">+421 915 343 261</a> · <a href="mailto:hello@yourchoice.sk" style="color:#14213D;">hello@yourchoice.sk</a></p></td></tr>')
 	. '<tr><td style="background:#14213D;border-radius:0 0 12px 12px;padding:16px 32px;font-size:12px;line-height:1.6;color:#D9D3C5;">'
 	. 'Your Choice – jazykové služby, s.r.o. · Jazdecká 8686/65, 917 08 Trnava · IČO 50208055 · IČ DPH SK2120212391<br>'
-	. 'Odborné a úradné preklady pre firmy · 25 jazykov · 22 rokov praxe · <a href="' . $web . '" style="color:#F59E1B;">www.yourchoice.sk</a></td></tr>'
+	. 'Odborné a úradné preklady pre firmy · 15 jazykov · 22 rokov praxe · <a href="' . $web . '" style="color:#F59E1B;">www.yourchoice.sk</a></td></tr>'
 	. '</table></td></tr></table></body></html>';
 }
 

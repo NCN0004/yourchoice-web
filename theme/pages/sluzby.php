@@ -1,5 +1,5 @@
 <?php $k = yc_anchor('kontakt'); ?>
-<p style="font-size:20px;color:#4A5468">Od jednej zmluvy po celý e-shop v 25 jazykoch. Vyberte, čo potrebujete, a do 24 hodín máte cenu aj termín.</p>
+<p style="font-size:20px;color:#4A5468">Od jednej zmluvy po celý e-shop v 15 jazykoch. Vyberte, čo potrebujete, a do 24 hodín máte cenu aj termín.</p>
 
 <section class="yc-card" id="odborne">
 <h2>Odborné preklady</h2>

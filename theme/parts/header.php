@@ -3,7 +3,7 @@
 <!-- B2C pointer -->
 <div style="background: #14213D; color: #E7EBF3; font-size: 14px">
 <div style="max-width: 1200px; margin: 0 auto; padding: 9px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px">
-<span class="yc-top-claims"><a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>" style="color:inherit;text-decoration:none">ISO 17100 a ISO 9001</a> · 22 rokov praxe · 25 jazykov</span>
+<span class="yc-top-claims"><a href="<?php echo esc_url(home_url('/iso-certifikaty/')); ?>" style="color:inherit;text-decoration:none">ISO 17100 a ISO 9001</a> · 22 rokov praxe · 15 jazykov</span>
 <span>Odborné a úradné preklady pre firmy · odpoveď do 24 hodín</span>
 </div>
 </div>

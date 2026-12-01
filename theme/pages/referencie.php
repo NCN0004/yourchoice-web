@@ -23,7 +23,7 @@ $refs = [
 <h2>Čím sa líšime</h2>
 <div class="yc-stats">
  <div><b>22</b><span>rokov praxe</span></div>
- <div><b>25</b><span>jazykov</span></div>
+ <div><b>15</b><span>jazykov</span></div>
  <div><b>24 h</b><span>cena a termín</span></div>
  <div><b>1</b><span>kontakt pre celú zákazku</span></div>
 </div>
