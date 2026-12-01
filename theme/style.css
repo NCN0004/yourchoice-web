@@ -2,7 +2,7 @@
 Theme Name: Your Choice
 Description: Web Your Choice – jazykové služby pre firmy.
 Author: Claude
-Version: 2.2.2
+Version: 2.2.3
 Text Domain: yourchoice
 */
 html{scroll-behavior:smooth}
@@ -139,3 +139,4 @@ header a[href^="tel:"],header a.yc-btn{white-space:nowrap}
 .yc-isobar:hover{border-color:#F59E1B}.yc-isobar img{width:84px;height:auto}.yc-isobar span{flex:1 1 260px;font-size:15px;line-height:1.5;color:#4A5468}.yc-isobar b{color:#14213D}
 .yc-iso{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin:8px 0 10px}.yc-iso-c{display:flex;gap:18px;align-items:flex-start;margin:0}.yc-iso-c img{width:140px;height:auto;flex:0 0 140px}
 @media (max-width:560px){.yc-iso-c{flex-direction:column}}
+.yc-ben-ic{width:56px;height:56px;border-radius:16px;background:#FDEBD3;color:#D9840F;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
