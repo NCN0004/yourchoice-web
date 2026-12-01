@@ -21,7 +21,7 @@
 </ul>
 
 <h2>Ako to robíme my</h2>
-<p>Pri vhodných textoch ponúkame AI preklad s odbornou kontrolou: strojový preklad prejde prekladateľom z vášho odboru, ktorý opraví terminológiu, štýl aj chyby. Dostanete rýchlosť AI a istotu človeka. Pri zmluvách, úradných a marketingových textoch odporúčame preklad, ktorý od začiatku robí človek.</p>
+<p>Pri vhodných textoch ponúkame AI preklad s odbornou kontrolou: strojový preklad prejde kvalifikovaným prekladateľom, ktorý opraví terminológiu, štýl aj chyby. Dostanete rýchlosť AI a istotu človeka. Pri zmluvách, úradných a marketingových textoch odporúčame preklad, ktorý od začiatku robí človek.</p>
 
 <section class="yc-card" style="background:#14213D;color:#fff;border:0">
 <h2 style="color:#fff">Nie ste si istí, čo je pre váš text lepšie?</h2>
