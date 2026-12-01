@@ -35,7 +35,7 @@
 <section aria-label="Klienti" style="max-width: 1200px; margin: 0 auto; padding: 8px 24px 56px; display: flex; flex-direction: column; gap: 18px">
 <span style="font-size: 14px; font-weight: 600; color: #4A5468; letter-spacing: 0.06em">DÔVERUJÚ NÁM</span>
 <div style="display: flex; flex-wrap: wrap; gap: 14px 44px; align-items: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; color: #6B7385">
-<span>Slovenská pošta</span><span>Arcadis</span><span>ADROC Tech</span><span>ELPAM real</span>
+<span>Slovenská pošta</span><span>Arcadis</span><span>ADROC Tech</span><span>ELPAM real</span><span>NN Životná poisťovňa</span>
 </div>
 <div class="yc-isohome">
 <div class="yc-isohome-txt">
