@@ -28,5 +28,5 @@ $refs = [
  <div><b>1</b><span>kontakt pre celú zákazku</span></div>
 </div>
 <p>Každý text prekladá človek, ktorý odboru rozumie. Ak v origináli nájdeme nejasnosť alebo preklep, upozorníme vás ešte pred odovzdaním. Anglické preklady navyše kontroluje druhý lingvista.</p>
-<p>Chcete referenciu z vášho odboru alebo kontakt na klienta s podobnou zákazkou? Napíšte nám – po dohode s klientom vás radi prepojíme.</p>
+<p>Chcete referenciu z vášho odvetvia alebo kontakt na klienta s podobnou zákazkou? Napíšte nám – po dohode s klientom vás radi prepojíme.</p>
 <script type="application/ld+json"><?php echo wp_json_encode(['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => 'Referencie klientov Your Choice', 'itemListElement' => array_map(function ($r, $i) { return ['@type' => 'ListItem', 'position' => $i + 1, 'item' => ['@type' => 'Organization', 'name' => $r[0]]]; }, $refs, array_keys($refs))], JSON_UNESCAPED_UNICODE); ?></script>
