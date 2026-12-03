@@ -1,6 +1,6 @@
 <?php
 // Kam majú chodiť dopyty z webu ycjazykovecentrum.sk – adresu môžete zmeniť tu:
-$komu = 'info@ycjazykovecentrum.sk';
+$komu = 'igor.holeczy@yourchoice.sk';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 
