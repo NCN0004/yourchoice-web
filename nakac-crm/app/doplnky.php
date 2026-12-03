@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 7;
+const DB_VERZIA = 8;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -49,6 +49,18 @@ function migruj(): void {
     $rok = "COALESCE(YEAR(p.datum), CAST(RIGHT(TRIM(p.nazov),4) AS UNSIGNED))";
     $a = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena','fakturovana') AND $rok = 2025")->rowCount();
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie objednávok 2025',?)", ["objednávky 2025 → zaplatená: $a"]);
+  }
+  if ($v < 8) { // náklady časopisov 2023–2025 (z tabuliek Kalkulácie časopisy 2023 a Časopis 2024-25 zisk)
+    $N = ['01/2023' => [0, 634.84, 105, 60], '03/2023' => [1440, 607.70, 279, 60], '09/2023' => [3414, 546.37, 225, 0], '01/2024' => [1740, 563.65, 340, 0],
+          '03/2024' => [1330, 509.12, 350, 0], '09/2024' => [2025, 478.67, 400, 0], '01/2025' => [1870, 583, 495, 0], '03/2025' => [1165, 503.43, 330, 0]];
+    $n = 0;
+    foreach ($N as $c => [$t, $d, $g, $gr]) {
+      $pid = (int)q('SELECT id FROM podujatie WHERE nazov=?', ["Kam po strednej $c"])->fetchColumn();
+      if (!$pid || q('SELECT 1 FROM naklad WHERE podujatie_id=?', [$pid])->fetchColumn()) continue;
+      foreach ([['Tlač časopisu', 'tlac', $t, null], ['Distribúcia časopisu', 'distribucia', $d, null], ['Grafik', 'ine', $g, 'Michal Kozelský'], ['Grafické práce', 'ine', $gr, null]] as [$pol, $kat, $sum, $dod])
+        if ($sum > 0) { q('INSERT INTO naklad (podujatie_id,polozka,kategoria,cena_bez_dph,dodavatel,zaplatene) VALUES (?,?,?,?,?,1)', [$pid, $pol, $kat, $sum, $dod]); $n++; }
+    }
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'náklady časopisov',?)", ["pridané položky nákladov: $n"]);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
