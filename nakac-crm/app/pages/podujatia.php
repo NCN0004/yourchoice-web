@@ -12,7 +12,7 @@ $r = $_GET['rocnik'] ?? rocnik_aktualny(); $pj = (int)($_GET['projekt'] ?? 0);
 $rocniky = q('SELECT DISTINCT rocnik FROM podujatie ORDER BY rocnik DESC')->fetchAll(PDO::FETCH_COLUMN);
 $projekty = q('SELECT id,nazov FROM projekt WHERE aktivny=1 ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 $rows = q("SELECT v.*, p.datum, p.mesto, p.druh, pr.nazov projekt, pr.farba, pr.skratka FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id JOIN projekt pr ON pr.id=p.projekt_id WHERE (?='' OR p.rocnik=?) AND (?=0 OR p.projekt_id=?) ORDER BY COALESCE(p.datum, STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}$')), '%d/%m/%Y'))", [$r, $r, $pj, $pj])->fetchAll();
-layout_top('Podujatia', 'podujatia', 'Zastávky Kam na vysokú, JobSpoT, Interview Day a čísla časopisu Kam po strednej', can('edit') ? btn('+ Nové podujatie', url('sprievodca'), true) : '');
+layout_top('Výstavy a časopisy', 'podujatia', 'Zastávky Kam na vysokú, JobSpoT, Interview Day a čísla časopisu Kam po strednej', can('edit') ? btn('+ Nové podujatie', url('sprievodca'), true) : '');
 $u = fn(array $ch) => url('podujatia', array_filter(array_merge(['projekt' => $pj, 'rocnik' => $r], $ch), fn($v) => $v !== 0 && $v !== null));
 echo '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:14px"><div class="tabs" style="margin:0"><a href="' . $u(['projekt' => 0]) . '" class="' . (!$pj ? 'on' : '') . '">Všetky projekty</a>'; foreach ($projekty as $k => $t) echo '<a href="' . $u(['projekt' => $k]) . '" class="' . ($pj === $k ? 'on' : '') . '">' . e($t) . '</a>'; echo '</div>';
 echo '<div class="tabs" style="margin:0"><a href="' . $u(['rocnik' => '']) . '" class="' . ($r === '' ? 'on' : '') . '">Všetky ročníky</a>';
