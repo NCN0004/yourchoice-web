@@ -89,9 +89,9 @@ $mxT = max(1, ...array_map(fn($x) => (float)$x['s'], $top ?: [['s' => 1]]));
 $kr = fn($v) => $v >= 1000 ? number_format($v / 1000, 1, ',', ' ') . ' tis.' : number_format($v, 0, ',', ' ');
 if ($top) {
   echo '<div class="db-col">';
-  foreach ($top as $i => $x) echo '<a class="c" href="' . url('klient', ['id' => $x['id']]) . '" title="' . e($x['nazov']) . ' · ' . eur($x['s']) . '"><span class="v">' . $kr((float)$x['s']) . '</span><span class="b"><i style="height:' . max(2, round($x['s'] / $mxT * 100)) . '%"></i></span><span class="r">' . ($i + 1) . '</span><span class="t">' . e($x['nazov']) . '</span></a>';
+  foreach ($top as $i => $x) echo '<a class="c" href="' . url('klient', ['id' => $x['id']]) . '" title="' . e($x['nazov']) . ' · ' . eur($x['s']) . '"><span class="v">' . eur($x['s']) . '</span><span class="b"><i style="height:' . max(2, round($x['s'] / $mxT * 100)) . '%"></i></span><span class="r">' . ($i + 1) . '</span><span class="t">' . e($x['nazov']) . '</span></a>';
   echo '</div>';
-  echo '<p class="muted" style="font-size:11.5px;margin:10px 0 0">Top 10 = ' . ($spoluT > 0 ? round(array_sum(array_column($top, 's')) / $spoluT * 100) : 0) . ' % tržieb ročníka. Sumy v € bez DPH. Fakulty sú započítané pod svoju univerzitu.</p>';
+  echo '<p class="muted" style="font-size:11.5px;margin:10px 0 0">Top 10 = ' . ($spoluT > 0 ? round(array_sum(array_column($top, 's')) / $spoluT * 100) : 0) . ' % tržieb ročníka. Sumy bez DPH. Fakulty sú započítané pod svoju univerzitu.</p>';
 }
 card_end(); echo '</div><div>';
 // ---------- 1b) Oplatí sa ozvať: minulý ročník objednali, tento ešte nie ----------
