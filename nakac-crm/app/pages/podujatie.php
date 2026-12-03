@@ -17,19 +17,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $v = q('SELECT * FROM vysledok_podujatia WHERE id=?', [$id])->fetch();
 $plan = (float)q('SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=? AND plan=1', [$id])->fetchColumn();
 $vyst = q("SELECT o.id,o.cislo,o.stav,o.stanok,g.nazov,g.pocet_vystavovatelov, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma,
-  (SELECT COALESCE(MAX(pocet_vystavovatelov),0) FROM objednavka_polozka WHERE objednavka_id=o.id) pv FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.podujatie_id=? AND o.stav<>'zrusena' ORDER BY g.nazov", [$id])->fetchAll();
+  (SELECT COALESCE(MAX(pocet_vystavovatelov),0) FROM objednavka_polozka WHERE objednavka_id=o.id) pv, (SELECT SUM(velkost_m2*mnozstvo) FROM objednavka_polozka WHERE objednavka_id=o.id AND velkost_m2 IS NOT NULL) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.podujatie_id=? AND o.stav<>'zrusena' ORDER BY g.nazov", [$id])->fetchAll();
 if (isset($_GET['export'])) {
   header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="vystavovatelia-' . $id . '.csv"');
-  $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, ['Vystavovateľ', 'Stánok', 'Počet vystavovateľov', 'Stav'], ';');
-  foreach ($vyst as $x) fputcsv($o, [$x['nazov'], $x['stanok'], $x['pv'] ?: $x['pocet_vystavovatelov'], STAVY[$x['stav']]], ';'); exit;
+  $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, ['Vystavovateľ', 'Stánok', 'Veľkosť m²', 'Počet vystavovateľov', 'Stav'], ';');
+  foreach ($vyst as $x) fputcsv($o, [$x['nazov'], $x['stanok'], $x['m2'] === null ? '' : (float)$x['m2'], $x['pv'] ?: $x['pocet_vystavovatelov'], STAVY[$x['stav']]], ';'); exit;
 }
 $pocetVyst = array_sum(array_map(fn($x) => (int)($x['pv'] ?: $x['pocet_vystavovatelov']), $vyst));
-$predane = count($vyst); $naklSpolu = (float)$v['naklady'] + $plan;
+$predane = count($vyst); $m2 = array_sum(array_map(fn($x) => (float)$x['m2'], $vyst)); $naklSpolu = (float)$v['naklady'] + $plan;
 $priemer = $predane ? $v['prijmy'] / $predane : 0; $bod = $priemer > 0 ? (int)ceil($naklSpolu / $priemer) : null;
 layout_top($p['nazov'], 'podujatia', '<a href="' . url('podujatia') . '">Podujatia</a> / ' . e($p['projekt']) . ' · ' . datum($p['datum']) . ($p['miesto'] ? ' · ' . e($p['miesto']) : '') . ($p['uzavierka'] ? ' · uzávierka ' . datum($p['uzavierka']) : ''),
   (can('edit') ? btn('Nová objednávka', url('objednavka', ['pod' => $id]), true) : '') . btn('Export vystavovateľov', url('podujatie', ['id' => $id, 'export' => 1])));
 $pct = $p['kapacita'] ? min(100, round($predane / $p['kapacita'] * 100)) : 0; ?>
-<div class="grid"><section class="card kpi"><div class="l">Obsadenosť</div><div class="v"><?= $predane ?> / <?= (int)$p['kapacita'] ?></div><div class="s"><?= $pct ?> %</div></section>
+<div class="grid"><section class="card kpi"><div class="l">Obsadenosť</div><div class="v"><?= $predane ?> / <?= (int)$p['kapacita'] ?></div><div class="s"><?= $pct ?> % · predaná plocha <?= e(rtrim(rtrim(number_format($m2, 1, ',', ' '), '0'), ',')) ?> m²</div></section>
 <section class="card kpi"><div class="l">Vystavovatelia (Gaudeamus)</div><div class="v"><?= $pocetVyst ?></div><div class="s">univerzita a každá fakulta zvlášť</div></section>
 <?php if (can('financie')): ?><section class="card kpi"><div class="l">Príjmy bez DPH</div><div class="v"><?= eur($v['prijmy']) ?></div><div class="s">z objednávok</div></section>
 <section class="card kpi"><div class="l">Náklady bez DPH</div><div class="v"><?= eur($v['naklady']) ?></div><div class="s"><?= $plan ? 'plus plánované ' . eur($plan) : 'skutočné' ?></div></section>
@@ -38,8 +38,8 @@ $pct = $p['kapacita'] ? min(100, round($predane / $p['kapacita'] * 100)) : 0; ?>
 <?php if ($bod): ?><p>Pri priemernom príjme <b><?= eur($priemer) ?></b> na objednávku je podujatie v zisku od <b><?= $bod ?>. objednávky</b>. Predaných je <?= $predane ?><?= $p['kapacita'] ? ', do kapacity zostáva ' . max(0, $p['kapacita'] - $predane) : '' ?>.</p>
 <div style="position:relative;margin-top:16px"><div class="bar" style="height:14px"><i style="width:<?= $pct ?>%"></i></div><?php if ($p['kapacita']): ?><div style="position:absolute;left:<?= min(100, round($bod / $p['kapacita'] * 100)) ?>%;top:-6px;height:26px;border-left:3px solid var(--a)"></div><?php endif; ?></div>
 <?php else: ?><p class="muted">Bod zvratu sa ukáže po prvej objednávke a zadaní nákladov.</p><?php endif; card_end(); ?></div><?php endif; ?>
-<div class="w2"><?php card_start('Vystavovatelia / inzerenti'); ?><div class="tw"><table><tr><th>Klient</th><th>Stánok</th><th class="r">Vyst.</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
-<?php foreach ($vyst as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['nazov']) ?></a></td><td><?= e($x['stanok']) ?></td><td class="r"><?= (int)($x['pv'] ?: $x['pocet_vystavovatelov']) ?></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?></table></div><?php card_end(); ?></div></div>
+<div class="w2"><?php card_start('Vystavovatelia / inzerenti'); ?><div class="tw"><table><tr><th>Klient</th><th>Stánok</th><th class="r">m²</th><th class="r">Vyst.</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
+<?php foreach ($vyst as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['nazov']) ?></a></td><td><?= e($x['stanok']) ?></td><td class="r"><?= $x['m2'] ? e((float)$x['m2']) : '' ?></td><td class="r"><?= (int)($x['pv'] ?: $x['pocet_vystavovatelov']) ?></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?></table></div><?php card_end(); ?></div></div>
 <?php if (can('financie')): card_start('Náklady');
 $n = q('SELECT * FROM naklad WHERE podujatie_id=? ORDER BY plan, id', [$id])->fetchAll(); ?>
 <div class="tw"><table><tr><th>Položka</th><th>Kategória</th><th class="r">Bez DPH</th><th class="r">DPH</th><th class="r">S DPH</th><th>Dodávateľ / doklad</th><th>Zaplatené</th><th></th></tr>

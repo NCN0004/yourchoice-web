@@ -95,6 +95,7 @@ CREATE TABLE cennik_polozka (
   rocnik VARCHAR(9) NOT NULL,
   nazov VARCHAR(190) NOT NULL,
   jednotka VARCHAR(40) NOT NULL DEFAULT 'ks',
+  velkost_m2 DECIMAL(6,2) NULL,          -- veľkosť stánku (4, 8, 12 m²…)
   cena_bez_dph DECIMAL(10,2) NOT NULL,
   sadzba_dph DECIMAL(4,2) NOT NULL DEFAULT 23.00,
   platne_od DATE NOT NULL, platne_do DATE NULL,
@@ -127,6 +128,7 @@ CREATE TABLE objednavka_polozka (
   cennik_polozka_id INT NULL,
   nazov VARCHAR(190) NOT NULL,
   mnozstvo DECIMAL(10,2) NOT NULL DEFAULT 1,
+  velkost_m2 DECIMAL(6,2) NULL,
   cena_bez_dph DECIMAL(10,2) NOT NULL,
   sadzba_dph DECIMAL(4,2) NOT NULL,
   zlava_pct DECIMAL(5,2) NOT NULL DEFAULT 0,
