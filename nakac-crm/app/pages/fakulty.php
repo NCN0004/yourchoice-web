@@ -26,7 +26,7 @@ $skr = ['uk' => 'univerzita komenskeho v bratislave', 'ukba' => 'univerzita kome
   'ucm' => 'univerzita sv cyrila a metoda v trnave', 'truni' => 'trnavska univerzita v trnave', 'ku' => 'katolicka univerzita v ruzomberku', 'muni' => 'masarykova univerzita', 'vut' => 'vysoke uceni technicke v brne',
   'vsb' => 'vsb technicka univerzita ostrava', 'utb' => 'univerzita tomase bati ve zline', 'upol' => 'univerzita palackeho v olomouci', 'unipo' => 'presovska univerzita v presove', 'pu' => 'presovska univerzita v presove',
   'szu' => 'slovenska zdravotnicka univerzita v bratislave', 'vse' => 'vysoka skola ekonomicka v praze', 'cvut' => 'ceske vysoke uceni technicke v praze', 'vscht' => 'vysoka skola chemicko technologicka v praze'];
-$fak = fn($k) => (bool)preg_match('~fakult[ay]\b|fakultn|\bustav\b|katedr|institut~', $k);
+$fak = fn($k) => (bool)preg_match('~fakult[ay]\b|fakultn|\bustav\b|katedr|institut|rektorat~', $k);
 $base = function ($d) { $p = explode('.', trim($d)); return count($p) >= 2 ? $p[count($p) - 2] . '.' . $p[count($p) - 1] : ''; };
 $dom = fn($d) => in_array($d, ['gmail.com', 'centrum.sk', 'azet.sk', 'zoznam.sk', 'post.sk', 'seznam.cz', 'outlook.com', 'yahoo.com'], true) ? '' : $d;
 
@@ -34,7 +34,7 @@ $dom = fn($d) => in_array($d, ['gmail.com', 'centrum.sk', 'azet.sk', 'zoznam.sk'
 $U = []; $D = [];
 foreach ($org as $id => $o) {
   $k = nazov_kluc($o['nazov']);
-  if ($o['typ'] !== 'vysoka_skola' || $fak($k)) continue;
+  if ($o['typ'] !== 'vysoka_skola' || $o['nadradena_id'] || $fak($k)) continue;
   $k = trim(preg_replace('~\b(rektorat|cela univerzita)\b~', '', $k)); $U[$id] = $skr[$k] ?? $k;
   foreach (array_filter(explode(',', (string)$o['dom'])) as $d) if ($b = $dom($base($d))) $D[$b][$id] = true;
 }

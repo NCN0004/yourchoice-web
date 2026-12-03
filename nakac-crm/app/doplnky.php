@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 10;
+const DB_VERZIA = 11;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -80,6 +80,28 @@ function migruj(): void {
   }
   if ($v < 10) { // fakulta môže objednávať samostatne, aj keď patrí pod univerzitu
     if (!q("SHOW COLUMNS FROM organizacia LIKE 'samostatne'")->fetch()) q('ALTER TABLE organizacia ADD samostatne TINYINT(1) NOT NULL DEFAULT 0 AFTER nadradena_id');
+  }
+  if ($v < 11) { // rektoráty pod svoju univerzitu (ak univerzita v CRM nie je, vytvorí sa)
+    $skr = ['uk' => 'univerzita komenskeho v bratislave', 'ukba' => 'univerzita komenskeho v bratislave', 'stu' => 'slovenska technicka univerzita v bratislave', 'vut' => 'vysoke uceni technicke v brne', 'muni' => 'masarykova univerzita', 'utb' => 'univerzita tomase bati ve zline', 'upjs' => 'univerzita pavla jozefa safarika v kosiciach', 'uniza' => 'zilinska univerzita v ziline', 'tuzvo' => 'technicka univerzita vo zvolene', 'ukf' => 'univerzita konstantina filozofa v nitre', 'umb' => 'univerzita mateja bela v banskej bystrici'];
+    $plne = ['vysoke uceni technicke v brne' => 'Vysoké učení technické v Brně', 'univerzita komenskeho v bratislave' => 'Univerzita Komenského v Bratislave', 'slovenska technicka univerzita v bratislave' => 'Slovenská technická univerzita v Bratislave', 'masarykova univerzita' => 'Masarykova univerzita'];
+    $uni = q("SELECT g.id, g.nazov, (SELECT COUNT(*) FROM objednavka WHERE organizacia_id=g.id) obj FROM organizacia g WHERE g.typ='vysoka_skola' AND g.nadradena_id IS NULL AND g.nazov NOT LIKE '%rektor%' AND g.nazov NOT LIKE '%fakult%'")->fetchAll();
+    $rek = q("SELECT id, nazov, mesto, stat, kraj_id FROM organizacia WHERE nazov LIKE '%rektor%' AND nadradena_id IS NULL")->fetchAll();
+    $log = [];
+    foreach ($rek as $r) {
+      $k = trim(preg_replace('~\b(rektorat|brno|praha|bratislava)\b~', ' ', nazov_kluc($r['nazov']))); $k = trim(preg_replace('~\s+~', ' ', $k));
+      foreach (explode(' ', $k) as $t) if (isset($skr[$t])) { $k = $skr[$t]; break; }
+      $k = $skr[$k] ?? $k; if ($k === '') continue;
+      $best = null;
+      foreach ($uni as $u) { $uk = nazov_kluc($u['nazov']); if ($uk === $k || str_starts_with($uk, $k . ' ') || str_starts_with($k, $uk . ' ')) if (!$best || $u['obj'] > $best['obj']) $best = $u; }
+      if (!$best) {
+        $nm = $plne[$k] ?? trim(preg_replace('~[\s,–-]*rektor[áa]t[\s,–-]*~iu', ' ', $r['nazov']));
+        q("INSERT INTO organizacia (nazov,typ,mesto,stat,kraj_id) VALUES (?,'vysoka_skola',?,?,?)", [$nm, $r['mesto'], $r['stat'] ?: 'SK', $r['kraj_id']]);
+        $best = ['id' => (int)db()->lastInsertId(), 'nazov' => $nm, 'obj' => 0]; $uni[] = $best; $log[] = "nová univerzita: $nm";
+      }
+      q("UPDATE organizacia SET nadradena_id=?, typ='fakulta' WHERE id=?", [$best['id'], $r['id']]);
+      $log[] = $r['nazov'] . ' → ' . $best['nazov'];
+    }
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'rektoráty pod univerzitu',?)", [implode('; ', $log) ?: 'nič']);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
