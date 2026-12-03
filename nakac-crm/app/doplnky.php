@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 6;
+const DB_VERZIA = 7;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -44,6 +44,11 @@ function migruj(): void {
     $b = 0;
     foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','zaplatena')", [$oid])->rowCount();
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie faktúr',?)", ["nulové a 2025 faktúry → uhradené: $a, objednávky → zaplatená: $b"]);
+  }
+  if ($v < 7) { // objednávky z roku 2025 bez faktúry = zaplatené
+    $rok = "COALESCE(YEAR(p.datum), CAST(RIGHT(TRIM(p.nazov),4) AS UNSIGNED))";
+    $a = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena','fakturovana') AND $rok = 2025")->rowCount();
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie objednávok 2025',?)", ["objednávky 2025 → zaplatená: $a"]);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
