@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     usleep(400000); $err = 'Nesprávny e‑mail alebo heslo.';
   }
 }
-?><!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Prihlásenie – CRM NAKAC</title><link rel="stylesheet" href="/styl.css"></head>
+?><!doctype html><html lang="sk"><head><meta charset="utf-8"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Prihlásenie – CRM NAKAC</title><link rel="stylesheet" href="/styl.css"></head>
 <body class="login"><section class="card"><img src="/logo.png" alt="Národné kariérne centrum" style="background:#0F2A5C;padding:14px;border-radius:12px;box-sizing:content-box">
 <h1 style="font-size:20px;margin:0 0 14px;text-align:center">Prihlásenie do CRM</h1>
 <?php if ($err): ?><div class="err"><?= e($err) ?></div><?php endif; ?>

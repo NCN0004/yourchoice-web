@@ -24,7 +24,7 @@ function layout_top(string $title, string $active, string $sub = '', string $act
   if (in_array($active, ['import', 'pouzivatelia'], true)) $active = 'nastavenia';
   $f = flash();
   ?><!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title><?= e($title) ?> – CRM NAKAC</title><link rel="icon" href="/logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styl.css?v=2"></head><body>
+<title><?= e($title) ?> – CRM NAKAC</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styl.css?v=2"></head><body>
 <div class="wrap"><aside class="side"><a href="/" class="brand"><img src="/logo.png" alt="Národné kariérne centrum"><span>CRM</span></a><nav>
 <?php foreach ($nav as [$p, $t, $i]): ?><a href="<?= url($p) ?>" class="<?= $p === $active ? 'on' : '' ?>"><span class="ic"><?= ikona($i) ?></span><?= e($t) ?></a><?php endforeach; ?>
 </nav><div class="me"><div class="av"><?= e(inicialy($u['meno'] ?? '')) ?></div><div><?= e($u['meno'] ?? '') ?><small><?= e(ROLY[$u['rola'] ?? ''] ?? '') ?> · <a href="<?= url('odhlasenie') ?>">odhlásiť</a></small></div></div></aside>
