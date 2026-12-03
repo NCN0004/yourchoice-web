@@ -47,7 +47,12 @@ foreach ($org as $id => $o) {
   if ($o['typ'] !== 'fakulta' && !$fak($k)) continue;
   $sug = null; $why = '';
   // 1) názov fakulty obsahuje celý názov univerzity
-  foreach ($U as $uid => $uk) if (strlen($uk) >= 8 && str_contains(" $k ", " $uk ")) { if (!$sug || strlen($uk) > strlen($U[$sug])) { $sug = $uid; $why = 'názov'; } }
+  $best = null;
+  foreach ($U as $uid => $uk) { $kr = preg_replace('~ (v|vo|ve) [a-z]+$~', '', $uk);
+    foreach ([[$uk, 1], [$kr, 0]] as [$kk, $full]) if (strlen($kk) >= 12 && str_word_count($kk) >= 2 && str_contains(" $k ", " $kk ")) { $sc = [$full, strlen($kk), $org[$uid]['obj']]; if (!$best || $sc > $best) { $best = $sc; $sug = $uid; $why = 'názov'; } }
+    // skrátený kľúč („technicka univerzita“) nesmie byť len všeobecné slovo
+  }
+  if ($sug && $best[0] === 0) { $n2 = 0; foreach ($U as $uk) if (preg_replace('~ (v|vo|ve) [a-z]+$~', '', $uk) === preg_replace('~ (v|vo|ve) [a-z]+$~', '', $U[$sug])) $n2++; if ($n2 > 1 && count(array_unique(array_map(fn($i) => $U[$i], array_keys(array_filter($U, fn($uk) => preg_replace('~ (v|vo|ve) [a-z]+$~', '', $uk) === preg_replace('~ (v|vo|ve) [a-z]+$~', '', $U[$sug]))))) ) > 1) { $sug = null; $why = ''; } }
   // 2) skratka v názve (STU, UK, TUZVO…)
   if (!$sug) foreach (explode(' ', $k) as $t) if (isset($skr[$t])) { $uid = array_search($skr[$t], $U, true); if ($uid) { $sug = $uid; $why = 'skratka ' . strtoupper($t); break; } }
   // 3) e‑mailová doména (fm.uniba.sk → uniba.sk)
