@@ -12,7 +12,7 @@ layout_top('Prehľad', 'prehlad', ucfirst($dni[(int)date('w')]) . ' ' . date('j.
 <?php if (can('financie')): ?>
 <section class="card kpi"><div class="l">Tržby ročníka (bez DPH)</div><div class="v"><?= eur($trzby) ?></div><div class="s">z nezrušených objednávok</div></section>
 <section class="card kpi"><div class="l">Zisk ročníka (bez DPH)</div><div class="v" style="color:var(--b)"><?= eur($trzby - $naklady) ?></div><div class="s">náklady <?= eur($naklady) ?></div></section>
-<section class="card kpi"><div class="l">Nezaplatené faktúry</div><div class="v"><?= (int)$nezapl['c'] ?></div><div class="s"><?= eur($nezapl['s']) ?> s DPH</div></section>
+<a class="card kpi" href="<?= url('faktury', ['f' => 'neuhradene']) ?>" title="Zobraziť zoznam nezaplatených faktúr"><div class="l">Nezaplatené faktúry</div><div class="v"><?= (int)$nezapl['c'] ?></div><div class="s"><?= eur($nezapl['s']) ?> s DPH · <span class="go">zobraziť zoznam</span></div></a>
 <?php endif; ?>
 <section class="card kpi"><div class="l">Nové objednávky (7 dní)</div><div class="v"><?= (int)$nove ?></div><div class="s"><a href="<?= url('objednavky', ['stav' => 'nova']) ?>">zobraziť nové</a></div></section>
 </div>
