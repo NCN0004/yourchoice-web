@@ -15,13 +15,23 @@ layout_top('Prehľad', 'prehlad', 'Ročník ' . e($r) . ' · ' . date('j. n. Y')
 <section class="card kpi"><div class="l">Nové objednávky (7 dní)</div><div class="v"><?= (int)$nove ?></div><div class="s"><a href="<?= url('objednavky', ['stav' => 'nova']) ?>">zobraziť nové</a></div></section>
 </div>
 <div class="cols"><div class="w2">
-<?php card_start('Najbližšie podujatia a obsadenosť', btn('Všetky', url('podujatia')));
-$ev = q("SELECT p.*, pr.nazov projekt, pr.farba, (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=p.id AND o.stav<>'zrusena') predane FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id WHERE p.datum >= CURDATE() OR p.datum IS NULL ORDER BY p.datum IS NULL, p.datum LIMIT 6")->fetchAll();
-if (!$ev) echo '<p class="muted">Zatiaľ žiadne podujatia. <a href="' . url('podujatia') . '">Pridať podujatie</a></p>';
-foreach ($ev as $x): $pct = $x['kapacita'] ? min(100, round($x['predane'] / $x['kapacita'] * 100)) : 0; ?>
-<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 60px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid #EEF1F6">
-<div><a href="<?= url('podujatie', ['id' => $x['id']]) ?>" style="font-weight:600;text-decoration:none;color:var(--ink)"><?= e($x['nazov']) ?></a><div class="muted"><?= proj_dot($x) ?> · <?= datum($x['datum']) ?></div></div>
-<div><div class="bar"><i style="width:<?= $pct ?>%;background:<?= e($x['farba']) ?>"></i></div><div class="muted"><?= (int)$x['predane'] ?> z <?= (int)$x['kapacita'] ?></div></div><div class="r" style="text-align:right;font-weight:600"><?= $pct ?> %</div></div>
+<?php card_start('Najbližšie aktivity', btn('Všetky', url('podujatia')));
+// dátum aktivity: dátum podujatia, pri časopise mesiac vydania z názvu (napr. 01/2027 → 1. 1. 2027)
+$ev = q("SELECT * FROM (SELECT p.*, pr.nazov projekt, pr.skratka, pr.farba,
+  COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) kedy,
+  (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=p.id AND o.stav<>'zrusena') obj,
+  (SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=p.id AND o.stav<>'zrusena') trzby
+  FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id) t WHERE (t.datum IS NOT NULL AND t.datum >= CURDATE()) OR (t.datum IS NULL AND t.kedy >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) ORDER BY t.kedy LIMIT 8")->fetchAll();
+if (!$ev) echo '<p class="muted">Žiadne naplánované aktivity. <a href="' . url('podujatia') . '">Pridať podujatie</a></p>';
+foreach ($ev as $x):
+  $cas = $x['druh'] === 'cislo_casopisu' || $x['skratka'] === 'KPS';
+  $typ = $cas ? 'Časopis' : (['KNV' => 'KNV', 'JS' => 'JobSpoT', 'ID' => 'Interview Day', 'KNS' => 'Kam na strednú'][$x['skratka']] ?? $x['skratka']);
+  $dni = (int)floor((strtotime($x['kedy']) - strtotime(date('Y-m-d'))) / 86400);
+  $kedy = $cas ? 'vychádza ' . date('n/Y', strtotime($x['kedy'])) : datum($x['kedy']) . ($dni === 0 ? ' · dnes' : ($dni > 0 ? ' · o ' . $dni . ' ' . ($dni === 1 ? 'deň' : ($dni < 5 ? 'dni' : 'dní')) : '')); ?>
+<div style="display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F6">
+<div><span class="chip" style="background:<?= e($x['farba']) ?>1F;color:<?= e($x['farba']) ?>;font-weight:700"><?= e($typ) ?></span></div>
+<div style="min-width:0"><a href="<?= url('podujatie', ['id' => $x['id']]) ?>" style="font-weight:600;text-decoration:none;color:var(--ink)"><?= e($x['nazov']) ?></a><div class="muted"><?= e($kedy) ?><?= $x['miesto'] ? ' · ' . e($x['miesto']) : '' ?></div></div>
+<div style="text-align:right;white-space:nowrap"><div style="font-weight:600"><?php $n = (int)$x['obj']; $f = $n === 1 ? 0 : ($n >= 2 && $n <= 4 ? 1 : 2); echo $n . ' ' . ($cas ? ['inzerent', 'inzerenti', 'inzerentov'] : ['vystavovateľ', 'vystavovatelia', 'vystavovateľov'])[$f]; ?></div><?php if (can('financie')): ?><div class="muted"><?= eur($x['trzby']) ?> bez DPH</div><?php endif; ?></div></div>
 <?php endforeach; card_end(); ?>
 <?php card_start('Posledné objednávky', btn('Všetky', url('objednavky')));
 $o = q("SELECT o.*, g.nazov org, p.nazov pod, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id ORDER BY o.vytvorene DESC LIMIT 8")->fetchAll(); ?>

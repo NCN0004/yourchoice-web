@@ -5,6 +5,8 @@ if ($id && !$o) go('objednavky');
 const VELKOSTI = [4, 8, 12];
 function nove_cislo(): string { $y = date('y'); $n = (int)q("SELECT COUNT(*) FROM objednavka WHERE cislo LIKE ?", ["O-$y%"])->fetchColumn() + 1; do { $c = sprintf('O-%s%04d', $y, $n++); } while (q('SELECT 1 FROM objednavka WHERE cislo=?', [$c])->fetchColumn()); return $c; }
 function m2txt(float $v): string { return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ','); }
+function cena_stanku(int $pod, float $v, ?string $d = null): ?array { return q("SELECT c.* FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.jednotka='stánok' AND c.velkost_m2=? AND (c.platne_do IS NULL OR c.platne_do>=?) ORDER BY c.platne_do IS NULL, c.platne_do, c.id LIMIT 1", [$pod, $v, $d ?? date('Y-m-d')])->fetch() ?: null; }
+function velkosti(int $pod): array { $v = array_map('floatval', VELKOSTI); foreach (q("SELECT DISTINCT c.velkost_m2 FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.jednotka='stánok' AND c.velkost_m2 IS NOT NULL", [$pod])->fetchAll(PDO::FETCH_COLUMN) as $x) $v[] = (float)$x; $v = array_unique($v); sort($v); return $v; }
 function cena_m2(int $pod): ?array { return q("SELECT c.* FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.jednotka IN ('m²','m2') ORDER BY c.id LIMIT 1", [$pod])->fetch() ?: null; }
 function vloz(int $oid, ?int $cp, string $n, float $mn, ?float $vel, float $cena, float $s, float $zl = 0, ?int $pv = null): void {
   q('INSERT INTO objednavka_polozka (objednavka_id,cennik_polozka_id,nazov,mnozstvo,velkost_m2,cena_bez_dph,sadzba_dph,zlava_pct,pocet_vystavovatelov) VALUES (?,?,?,?,?,?,?,?,?)', [$oid, $cp, $n, $mn, $vel, $cena, $s, $zl, $pv]);
@@ -16,8 +18,10 @@ function pridaj_stanok(int $oid, int $pod): void {
   if ($v <= 0) return;
   $zl = num(post('zlava', '0')); $pv = post('pocet_vyst') === '' ? null : (int)post('pocet_vyst');
   if (post('suma_stanku') !== '') { vloz($oid, null, 'Stánok ' . m2txt($v) . ' m² (dohodnutá cena)', 1, $v, num(post('suma_stanku')), 23, $zl, $pv); return; }
+  $f = cena_stanku($pod, $v, q('SELECT DATE(vytvorene) FROM objednavka WHERE id=?', [$oid])->fetchColumn() ?: null);
+  if ($f) { vloz($oid, (int)$f['id'], $f['nazov'], 1, $v, (float)$f['cena_bez_dph'], (float)$f['sadzba_dph'], $zl, $pv); return; }
   $r = cena_m2($pod);
-  if (!$r) { flash('V cenníku tohto ročníka chýba cena za 1 m² stánku. Stánok nebol pridaný.'); return; }
+  if (!$r) { flash('V cenníku tohto ročníka chýba cena stánku (pevná cena pre túto veľkosť ani cena za 1 m²). Stánok nebol pridaný.'); return; }
   vloz($oid, (int)$r['id'], 'Stánok ' . m2txt($v) . ' m²', $v, $v, (float)$r['cena_bez_dph'], (float)$r['sadzba_dph'], $zl, $pv);
 }
 function pridaj_povinne(int $oid, int $pod): void {
@@ -46,18 +50,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'udaje' && $id) { q('UPDATE objednavka SET stanok=?, poznamka=?, kontakt_id=? WHERE id=?', [post('stanok') ?: null, post('poznamka') ?: null, (int)post('kontakt_id') ?: null, $id]); log_akcia('objednavka', $id, 'úprava údajov'); flash('Uložené.'); }
   go('objednavka', ['id' => $id]);
 }
-function stanok_polia(?array $r): string {
-  $opts = '<option value="">bez stánku</option>'; foreach (VELKOSTI as $v) $opts .= '<option value="' . $v . '">' . $v . ' m²' . ($r ? ' – ' . eur($v * $r['cena_bez_dph']) : '') . '</option>'; $opts .= '<option value="ina">iná veľkosť…</option>';
+function stanok_polia(?array $r, int $pod = 0): string {
+  $opts = '<option value="">bez stánku</option>'; foreach ($pod ? velkosti($pod) : VELKOSTI as $v) { $f = $pod ? cena_stanku($pod, (float)$v) : null; $c = $f ? (float)$f['cena_bez_dph'] : ($r ? $v * $r['cena_bez_dph'] : null); $opts .= '<option value="' . $v . '">' . m2txt((float)$v) . ' m²' . ($c !== null ? ' – ' . eur($c) . ($f ? ' (pevná cena)' : '') : '') . '</option>'; } $opts .= '<option value="ina">iná veľkosť…</option>';
   return '<label class="fl">Veľkosť stánku<select name="velkost">' . $opts . '</select></label><label class="fl">Iná veľkosť m²<input name="velkost_ina" inputmode="decimal" placeholder="napr. 6"></label>'
     . '<label class="fl">Dohodnutá suma za stánok bez DPH (nepovinné)<input name="suma_stanku" inputmode="decimal" placeholder="' . ($r ? 'inak ' . eur($r['cena_bez_dph']) . ' za 1 m²' : 'v cenníku chýba cena za m²') . '"></label>'
-    . '<label class="fl">Zľava na stánok %<input name="zlava" value="0"></label><label class="fl">Počet vystavovateľov<input name="pocet_vyst" type="number" min="0"></label>';
+    . '<label class="fl">Zľava na stánok % <span style="font-weight:400">(viac miest: 2 → 6, 3 → 9, 4 → 12, 5 → 15, 6 → 18, 7 → 21, 8 → 24)</span><input name="zlava" value="0"></label><label class="fl">Počet vystavovateľov<input name="pocet_vyst" type="number" min="0"></label>';
 }
 if (!$id) {
   need('edit');
   $orgs = q("SELECT id,nazov FROM organizacia WHERE typ<>'stredna_skola' ORDER BY nazov")->fetchAll(PDO::FETCH_KEY_PAIR);
   $pods = q("SELECT p.id, CONCAT(p.nazov,' (',p.rocnik,')') n FROM podujatie p ORDER BY p.datum IS NULL, p.datum DESC")->fetchAll(PDO::FETCH_KEY_PAIR);
   $selPod = (int)($_GET['pod'] ?? 0); $selOrg = (int)($_GET['org'] ?? 0);
-  $cen = $selPod ? q('SELECT c.id, CONCAT(c.nazov," – ",REPLACE(FORMAT(c.cena_bez_dph,2),",",""), " € bez DPH") n FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.povinna=0 AND c.jednotka NOT IN ("m²","m2") ORDER BY c.nazov', [$selPod])->fetchAll(PDO::FETCH_KEY_PAIR) : [];
+  $cen = $selPod ? q('SELECT c.id, CONCAT(c.nazov," – ",REPLACE(FORMAT(c.cena_bez_dph,2),",",""), " € bez DPH") n FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.povinna=0 AND c.jednotka NOT IN ("m²","m2","stánok") ORDER BY c.nazov', [$selPod])->fetchAll(PDO::FETCH_KEY_PAIR) : [];
   $pov = $selPod ? q('SELECT c.nazov, c.cena_bez_dph FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.povinna=1', [$selPod])->fetchAll() : [];
   $kont = $selOrg ? q('SELECT id,meno FROM kontakt WHERE organizacia_id=?', [$selOrg])->fetchAll(PDO::FETCH_KEY_PAIR) : [];
   layout_top('Nová objednávka', 'objednavky', '<a href="' . url('objednavky') . '">Objednávky</a> / nová');
@@ -68,16 +72,16 @@ if (!$id) {
 <?php if ($selOrg && $selPod): ?><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="nova"><input type="hidden" name="organizacia_id" value="<?= $selOrg ?>"><input type="hidden" name="podujatie_id" value="<?= $selPod ?>">
 <label class="fl">Kontakt<select name="kontakt_id"><option value="">–</option><?= select_opts($kont, '') ?></select></label><label class="fl">Číslo stánku<input name="stanok" placeholder="napr. B4"></label>
 <p class="muted" style="flex-basis:100%;margin:6px 0 0"><b>3. Stánok</b><?= $pov ? ' · automaticky sa pridá: ' . e(implode(', ', array_map(fn($x) => $x['nazov'] . ' ' . eur($x['cena_bez_dph']), $pov))) : '' ?></p>
-<?= stanok_polia(cena_m2($selPod)) ?>
+<?= stanok_polia(cena_m2($selPod), $selPod) ?>
 <p class="muted" style="flex-basis:100%;margin:6px 0 0"><b>4. Ďalšia položka</b> (napr. káva navyše, inzercia)</p>
 <label class="fl">Z cenníka<select name="cennik_id"><option value="">–</option><?= select_opts($cen, '') ?></select></label><label class="fl">Množstvo<input name="mnozstvo" value="1"></label>
 <label class="fl">alebo vlastná položka<input name="vlastna"></label><label class="fl">Cena bez DPH<input name="vlastna_cena"></label>
 <label class="fl w">Poznámka<textarea name="poznamka"></textarea></label><button class="btn pri">Vytvoriť objednávku</button></form>
-<?php if (!cena_m2($selPod) || !$pov): ?><p class="muted">V cenníku tohto ročníka ešte chýba <?= !cena_m2($selPod) ? 'cena za 1 m² stánku' : '' ?><?= !cena_m2($selPod) && !$pov ? ' a ' : '' ?><?= !$pov ? 'registračný poplatok' : '' ?>. <a href="<?= url('cennik') ?>">Doplniť cenník</a></p><?php endif; endif;
+<?php $bezSt = !cena_m2($selPod) && !q("SELECT 1 FROM cennik_polozka c JOIN podujatie p ON p.projekt_id=c.projekt_id AND p.rocnik=c.rocnik WHERE p.id=? AND c.aktivna=1 AND c.jednotka='stánok' LIMIT 1", [$selPod])->fetchColumn(); if ($selPod && ($bezSt || !$pov)): ?><p class="muted">V cenníku tohto ročníka ešte chýba <?= $bezSt ? 'cena stánku' : '' ?><?= $bezSt && !$pov ? ' a ' : '' ?><?= !$pov ? 'registračný poplatok' : '' ?>. <a href="<?= url('cennik') ?>">Doplniť cenník</a></p><?php endif; endif;
   card_end(); layout_bottom(); return;
 }
 $pol = q('SELECT * FROM objednavka_polozka WHERE objednavka_id=? ORDER BY id', [$id])->fetchAll();
-$cen = q('SELECT id, CONCAT(nazov," – ",REPLACE(FORMAT(cena_bez_dph,2),",","")," €") n FROM cennik_polozka WHERE projekt_id=? AND rocnik=? AND aktivna=1 AND jednotka NOT IN ("m²","m2") ORDER BY nazov', [$o['projekt_id'], $o['rocnik']])->fetchAll(PDO::FETCH_KEY_PAIR);
+$cen = q('SELECT id, CONCAT(nazov," – ",REPLACE(FORMAT(cena_bez_dph,2),",","")," €") n FROM cennik_polozka WHERE projekt_id=? AND rocnik=? AND aktivna=1 AND jednotka NOT IN ("m²","m2","stánok") ORDER BY nazov', [$o['projekt_id'], $o['rocnik']])->fetchAll(PDO::FETCH_KEY_PAIR);
 $kont = q('SELECT id,meno FROM kontakt WHERE organizacia_id=?', [$o['organizacia_id']])->fetchAll(PDO::FETCH_KEY_PAIR);
 layout_top('Objednávka ' . $o['cislo'], 'objednavky', '<a href="' . url('objednavky') . '">Objednávky</a> / <a href="' . url('klient', ['id' => $o['organizacia_id']]) . '">' . e($o['org']) . '</a> · <a href="' . url('podujatie', ['id' => $o['podujatie_id']]) . '">' . e($o['pod']) . '</a>');
 ?><div class="cols"><div class="w2"><?php card_start('Položky'); ?>
@@ -86,7 +90,7 @@ layout_top('Objednávka ' . $o['cislo'], 'objednavky', '<a href="' . url('objedn
 <tr><td><?= e($x['nazov']) ?></td><td class="r"><?= e(m2txt((float)$x['mnozstvo'])) ?><?= $m2 ? ' m²' : '' ?></td><td class="r"><?= eur($x['cena_bez_dph']) ?><?= $m2 ? ' / m²' : '' ?></td><td class="r"><?= e((float)$x['zlava_pct']) ?> %</td><td class="r"><?= e($x['pocet_vystavovatelov']) ?></td><td class="r"><?= eur($s) ?></td>
 <td><?php if (can('edit')): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_polozku"><input type="hidden" name="pid" value="<?= $x['id'] ?>"><button class="btn sm" aria-label="Zmazať položku">×</button></form><?php endif; ?></td></tr><?php endforeach; ?></table></div>
 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin:14px 0"><span>Spolu bez DPH <b><?= eur($bez) ?></b></span><span class="muted">DPH <?= eur($dph) ?></span><span style="font-size:17px">S DPH <b><?= eur($bez + $dph) ?></b></span></div>
-<?php if (can('edit')): ?><details><summary class="btn sm">+ Pridať stánok</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="stanok"><?= stanok_polia(cena_m2((int)$o['podujatie_id'])) ?><button class="btn pri">Pridať stánok</button></form></details>
+<?php if (can('edit')): ?><details><summary class="btn sm">+ Pridať stánok</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="stanok"><?= stanok_polia(cena_m2((int)$o['podujatie_id']), (int)$o['podujatie_id']) ?><button class="btn pri">Pridať stánok</button></form></details>
 <details style="margin-top:8px"><summary class="btn sm">+ Pridať inú položku</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="polozka">
 <label class="fl">Z cenníka <?= e($o['rocnik']) ?><select name="cennik_id"><option value="">– vlastná –</option><?= select_opts($cen, '') ?></select></label><label class="fl">Množstvo<input name="mnozstvo" value="1"></label>
 <label class="fl">Vlastná položka<input name="vlastna"></label><label class="fl">Cena bez DPH<input name="vlastna_cena"></label><label class="fl">DPH %<input name="vlastna_dph" value="23"></label><button class="btn pri">Pridať</button></form></details><?php endif;
