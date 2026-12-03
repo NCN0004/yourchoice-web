@@ -12,19 +12,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $f = q('SELECT * FROM faktura WHERE id=?', [(int)post('fid')])->fetch();
     if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [post('dna') ?: date('Y-m-d'), $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$f['objednavka_id']])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$f['objednavka_id']]); log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra uhradená', (string)$f['cislo']); flash('Označené ako uhradené.'); }
   }
-  go('faktury', array_filter(['f' => $_GET['f'] ?? '']));
+  go('faktury', array_filter(['f' => $_GET['f'] ?? '', 'projekt' => $_GET['projekt'] ?? '', 'pod' => $_GET['pod'] ?? '']));
 }
-$f = $_GET['f'] ?? '';
+$f = $_GET['f'] ?? ''; $pod = (int)($_GET['pod'] ?? 0); $pj = (int)($_GET['projekt'] ?? 0);
+if ($pod && !$pj) $pj = (int)q('SELECT projekt_id FROM podujatie WHERE id=?', [$pod])->fetchColumn();
+$fw = '(?=0 OR p.projekt_id=?) AND (?=0 OR p.id=?)'; $fa = [$pj, $pj, $pod, $pod];
+$projekty = q('SELECT id,nazov FROM projekt ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+$pods = q("SELECT p.id, p.nazov, p.rocnik, (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=p.id AND (o.stav='potvrdena' OR EXISTS(SELECT 1 FROM faktura WHERE objednavka_id=o.id))) n FROM podujatie p WHERE (?=0 OR p.projekt_id=?) ORDER BY p.rocnik DESC, p.datum IS NULL, p.datum, p.nazov", [$pj, $pj])->fetchAll();
+$u = fn(array $ch) => url('faktury', array_filter(array_merge(['projekt' => $pj, 'pod' => $pod, 'f' => $f], $ch), fn($v) => $v !== '' && $v !== 0 && $v !== null));
 $w = ['neuhradene' => 'f.zaplatena IS NULL', 'po_splatnosti' => 'f.zaplatena IS NULL AND f.splatnost < CURDATE()', 'uhradene' => 'f.zaplatena IS NOT NULL'][$f] ?? '1';
-$rows = q("SELECT f.*, o.cislo obj, o.id oid, g.nazov org, p.nazov pod, pr.nazov projekt, pr.farba FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE $w ORDER BY f.zaplatena IS NOT NULL, f.splatnost, f.id DESC LIMIT 1000")->fetchAll();
+$rows = q("SELECT f.*, o.cislo obj, o.id oid, g.nazov org, p.nazov pod, pr.nazov projekt, pr.farba FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE $w AND $fw ORDER BY f.zaplatena IS NOT NULL, f.splatnost, f.id DESC LIMIT 1000", $fa)->fetchAll();
 // pripravené na fakturáciu: potvrdené objednávky bez faktúry
 $todo = q("SELECT o.id, o.cislo, g.nazov org, p.nazov pod, p.datum, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma
   FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id
-  WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id) ORDER BY p.datum IS NULL, p.datum, g.nazov LIMIT 300")->fetchAll();
+  WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id) AND $fw ORDER BY p.datum IS NULL, p.datum, g.nazov LIMIT 300", $fa)->fetchAll();
 $k = q("SELECT SUM(zaplatena IS NULL) nn, COALESCE(SUM(CASE WHEN zaplatena IS NULL THEN suma_s_dph END),0) ns,
   SUM(zaplatena IS NULL AND splatnost < CURDATE()) pn, COALESCE(SUM(CASE WHEN zaplatena IS NULL AND splatnost < CURDATE() THEN suma_s_dph END),0) ps,
-  SUM(zaplatena >= DATE_FORMAT(CURDATE(),'%Y-%m-01')) zn, COALESCE(SUM(CASE WHEN zaplatena >= DATE_FORMAT(CURDATE(),'%Y-%m-01') THEN suma_s_dph END),0) zs FROM faktura")->fetch();
+  SUM(zaplatena >= DATE_FORMAT(CURDATE(),'%Y-%m-01')) zn, COALESCE(SUM(CASE WHEN zaplatena >= DATE_FORMAT(CURDATE(),'%Y-%m-01') THEN suma_s_dph END),0) zs FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id WHERE $fw", $fa)->fetch();
 layout_top('Faktúry', 'faktury', 'Zatiaľ zapisované ručne a z importu · napojenie na SuperFaktúru sa pripravuje');
+echo '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:14px">';
+echo '<div class="tabs" style="margin:0"><a href="' . $u(['projekt' => 0, 'pod' => 0]) . '" class="' . (!$pj ? 'on' : '') . '">Všetky projekty</a>'; foreach ($projekty as $kk => $t) echo '<a href="' . $u(['projekt' => $kk, 'pod' => 0]) . '" class="' . ($pj === $kk ? 'on' : '') . '">' . e($t) . '</a>'; echo '</div>';
+echo '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><form method="get" style="margin:0"><input type="hidden" name="p" value="faktury">' . ($pj ? '<input type="hidden" name="projekt" value="' . $pj . '">' : '') . ($f ? '<input type="hidden" name="f" value="' . e($f) . '">' : '') . '<select name="pod" onchange="this.form.submit()" style="min-width:300px;width:auto"><option value="">Podujatie / aktivita: všetky</option>';
+$rk = null; foreach ($pods as $x) { if ($x['rocnik'] !== $rk) { echo ($rk !== null ? '</optgroup>' : '') . '<optgroup label="Ročník ' . e($x['rocnik']) . '">'; $rk = $x['rocnik']; } echo '<option value="' . $x['id'] . '"' . ($pod === (int)$x['id'] ? ' selected' : '') . '>' . e($x['nazov']) . ' (' . (int)$x['n'] . ')</option>'; } echo ($rk !== null ? '</optgroup>' : '') . '</select></form>';
+echo ($pod || $pj ? '<a href="' . url('faktury') . '" class="muted" style="font-size:12.5px">× zrušiť filter</a>' : '') . '</div></div>';
 ?>
 <div class="grid">
 <section class="card kpi"><div class="l">Treba vyfakturovať</div><div class="v"><?= count($todo) ?></div><div class="s"><?= eur(array_sum(array_column($todo, 'suma'))) ?> bez DPH</div></section>
@@ -39,7 +49,7 @@ layout_top('Faktúry', 'faktury', 'Zatiaľ zapisované ručne a z importu · nap
 <?php if (!$todo): ?><tr><td colspan="6" class="muted">Všetko vyfakturované.</td></tr><?php endif; ?></table></div>
 <p class="muted" style="margin-bottom:0"><button class="btn" disabled title="Pripravuje sa">Vystaviť vybrané v SuperFaktúre</button> &nbsp;Tlačidlo začne fungovať po napojení SuperFaktúry.</p>
 <?php card_end();
-echo '<div class="tabs">'; foreach (['' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . url('faktury', $kk ? ['f' => $kk] : []) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
+echo '<div class="tabs">'; foreach (['' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . $u(['f' => $kk]) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
 card_start('Vystavené faktúry'); ?>
 <div class="tw"><table><tr><th>Faktúra</th><th>Klient</th><th>Projekt</th><th>Objednávka</th><th class="r">Bez DPH</th><th class="r">S DPH</th><th>Splatnosť</th><th>Stav</th></tr>
 <?php foreach ($rows as $x): $po = !$x['zaplatena'] && $x['splatnost'] && $x['splatnost'] < date('Y-m-d'); ?><tr><td><?= e($x['cislo'] ?: '–') ?></td><td><?= e($x['org']) ?></td><td><?= proj_dot($x) ?></td><td><a href="<?= url('objednavka', ['id' => $x['oid']]) ?>"><?= e($x['obj']) ?></a></td><td class="r"><?= eur($x['suma_bez_dph']) ?></td><td class="r"><?= eur($x['suma_s_dph']) ?></td><td style="<?= $po ? 'color:#8A4512;font-weight:600' : '' ?>"><?= datum($x['splatnost']) ?></td>
