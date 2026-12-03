@@ -102,7 +102,7 @@ layout_top($g['nazov'], 'klienti', '<a href="' . url('klienti') . '">Klienti</a>
 <div><span class="l">Tento ročník <?= e($cur) ?></span><span class="v"><?= eur($tento) ?></span><span class="s"><?= $tento ? count(array_filter($ok, fn($x) => $x['rocnik'] === $cur)) . ' objednávok' : 'zatiaľ nič – oplatí sa ozvať' ?></span></div><?php endif; ?>
 <div><span class="l">Objednávky</span><span class="v"><?= count($ok) ?></span><span class="s"><?= $zapl ?> zaplatených</span></div>
 <div><span class="l">S nami od</span><span class="v"><?= e($rokyK[0] ?? '–') ?></span><span class="s"><?= count($rokyK) ?> <?= count($rokyK) === 1 ? 'ročník' : (count($rokyK) < 5 ? 'ročníky' : 'ročníkov') ?></span></div>
-<div><span class="l">Účasť po ročníkoch</span><span class="kl-dots" style="margin-top:8px"><?php foreach ($roky5 as $rk) echo '<i class="' . (in_array($rk, $rokyK, true) ? 'on' : '') . ($rk === $cur ? ' cur' : '') . '" title="' . e($rk) . '"></i>'; ?></span><span class="s"><?= e(substr($roky5[0], 0, 4)) ?> → <?= e($cur) ?></span></div>
+<div><span class="l">Bol s nami v ročníkoch</span><span class="rk-p" style="margin-top:6px"><?php foreach ($roky5 as $rk) echo '<i class="' . (in_array($rk, $rokyK, true) ? 'on' : '') . '" title="' . e($rk) . (in_array($rk, $rokyK, true) ? ' – bol' : ' – nebol') . '">' . e($rk) . '</i>'; ?></span><span class="s">zelená = mal objednávku, sivá = nebol</span></div>
 </div>
 
 <div class="kc-grid"><div>
@@ -111,8 +111,8 @@ layout_top($g['nazov'], 'klienti', '<a href="' . url('klienti') . '">Klienti</a>
 <?php foreach ($kontakty as $k):
   $em = q("SELECT GROUP_CONCAT(hodnota SEPARATOR ', ') FROM kontakt_udaj WHERE kontakt_id=? AND druh='email'", [$k['id']])->fetchColumn();
   $tel = q("SELECT GROUP_CONCAT(hodnota SEPARATOR ', ') FROM kontakt_udaj WHERE kontakt_id=? AND druh='telefon'", [$k['id']])->fetchColumn(); ?>
-<details class="kc-k"><summary><span class="kc-kav"><?= e($ini($k['meno'] ?: '?')) ?></span><span class="kc-kt"><b><?= e($k['meno']) ?></b><?php if ($k['funkcia']): ?><small><?= e($k['funkcia']) ?></small><?php endif; ?>
-<small class="kc-kl"><?php foreach (array_filter(array_map('trim', explode(',', (string)$em))) as $x) echo '<a href="mailto:' . e($x) . '" onclick="event.stopPropagation()">' . e($x) . '</a>'; foreach (array_filter(array_map('trim', explode(',', (string)$tel))) as $x) echo '<a href="tel:' . e(preg_replace('~[^\d+]~', '', $x)) . '" onclick="event.stopPropagation()">' . e($x) . '</a>'; ?></small>
+<details class="kc-k"><summary class="kc-viz"><span class="kc-kav"><?= e($ini($k['meno'] ?: '?')) ?></span><span class="kc-kt"><b><?= e($k['meno']) ?></b><?php if ($k['funkcia']): ?><small><?= e($k['funkcia']) ?></small><?php endif; ?>
+<span class="kc-vl"><?php foreach (array_filter(array_map('trim', explode(',', (string)$em))) as $x) echo '<a href="mailto:' . e($x) . '" onclick="event.stopPropagation()"><span>✉</span>' . e($x) . '</a>'; foreach (array_filter(array_map('trim', explode(',', (string)$tel))) as $x) echo '<a href="tel:' . e(preg_replace('~[^\d+]~', '', $x)) . '" onclick="event.stopPropagation()" class="t"><span>☎</span>' . e($x) . '</a>'; ?></span>
 <?php if ($k['suhlas_novinky']): ?><small style="color:#22663E">✓ súhlas s novinkami <?= datum($k['suhlas_datum']) ?></small><?php endif; ?></span><?php if (can('edit')): ?><span class="kc-kedit">upraviť</span><?php endif; ?></summary>
 <?php if (can('edit')): ?><form method="post" class="f" style="margin:10px 0 4px"><?= csrf_field() ?><input type="hidden" name="akcia" value="kontakt"><input type="hidden" name="kid" value="<?= $k['id'] ?>">
 <label class="fl">Meno<input name="meno" required value="<?= e($k['meno']) ?>"></label><label class="fl">Funkcia<input name="funkcia" value="<?= e($k['funkcia']) ?>"></label>
