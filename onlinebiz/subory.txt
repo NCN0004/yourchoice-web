@@ -1,0 +1,7 @@
+index.html
+dakujeme.html
+odoslat.php
+robots.txt
+sitemap.xml
+og-image.png
+apple-touch-icon.png

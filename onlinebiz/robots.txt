@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /aktualizuj.php
+Disallow: /odoslat.php
+
+Sitemap: https://onlinebiz.sk/sitemap.xml
