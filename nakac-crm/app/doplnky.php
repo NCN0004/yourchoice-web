@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 12;
+const DB_VERZIA = 13;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -105,6 +105,9 @@ function migruj(): void {
   }
   if ($v < 12) { // pozvánky do CRM – používateľ si heslo nastaví sám cez jednorazový odkaz
     if (!q("SHOW COLUMNS FROM pouzivatel LIKE 'pozvanka_token'")->fetch()) q('ALTER TABLE pouzivatel ADD pozvanka_token CHAR(64) NULL, ADD pozvanka_do DATETIME NULL');
+  }
+  if ($v < 13) { // rola „Všetko vidí, nič nemení“ (napr. spoločník)
+    q("ALTER TABLE pouzivatel MODIFY rola ENUM('admin','obchod','prehliadanie','citatel') NOT NULL DEFAULT 'prehliadanie'");
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
