@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 5;
+const DB_VERZIA = 6;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -35,6 +35,15 @@ function migruj(): void {
     $b = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena','fakturovana') AND $rok <= 2024")->rowCount();
     $c = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena') AND $suma = 0 AND COALESCE(p.datum, CONCAT($rok,'-06-30')) < CURDATE()")->rowCount();
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie histórie',?)", ["objednávky do 2024 → zaplatená: $b, faktúry do 2024 → uhradené: $a, minulé objednávky za 0 € → zaplatená: $c"]);
+  }
+  if ($v < 6) { // faktúry: nulové (okrem budúcich podujatí) a celý rok 2025 = uhradené
+    $rok = "COALESCE(YEAR(p.datum), CAST(RIGHT(TRIM(p.nazov),4) AS UNSIGNED))";
+    $kde = "f.zaplatena IS NULL AND (($rok = 2025) OR (COALESCE(f.suma_s_dph,0) = 0 AND COALESCE(p.datum, CONCAT($rok,'-06-30')) <= CURDATE()))";
+    $ids = q("SELECT DISTINCT o.id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id WHERE $kde")->fetchAll(PDO::FETCH_COLUMN);
+    $a = q("UPDATE faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id SET f.zaplatena=COALESCE(f.splatnost,f.vystavena,p.datum,CONCAT($rok,'-12-31')) WHERE $kde")->rowCount();
+    $b = 0;
+    foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','zaplatena')", [$oid])->rowCount();
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie faktúr',?)", ["nulové a 2025 faktúry → uhradené: $a, objednávky → zaplatená: $b"]);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }

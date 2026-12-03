@@ -109,3 +109,10 @@ table.kl td.kl-kt>span,table.kl td.kl-kt small{max-width:none;overflow:visible;w
 .ob-h{display:flex;gap:10px;font-size:13px;padding:5px 0;position:relative}.ob-h i{flex:none;width:8px;height:8px;border-radius:50%;background:#9DB6E8;margin-top:6px}.ob-h small{display:block;font-size:11.5px;color:var(--mut)}
 @media(max-width:1200px){.ob-top{grid-template-columns:1fr 1fr}.ob-grid{grid-template-columns:1fr}}
 .ob-add[hidden]{display:none!important}
+/* objednávka – hustejšie medzery (šírka ostáva) */
+.ob-steps{padding:5px 10px;margin-bottom:10px}.ob-st button{padding:3px 7px;font-size:12.5px}.ob-n{width:20px;height:20px;font-size:11px}
+.ob-top{gap:8px;margin-bottom:10px}.ob-c{padding:7px 12px;gap:1px;border-radius:10px}.ob-sum .v{font-size:19px}
+.ob-grid{gap:10px}.ob-grid .card{margin-bottom:10px}
+main:has(.ob-steps) .card h2,main:has(.ob-steps) .card h3{margin-bottom:6px}
+.ob-t td{padding-top:6px;padding-bottom:6px}.ob-tot td{padding-top:2px;padding-bottom:2px}.ob-tot.big td{padding-top:6px;padding-bottom:7px}
+.ob-f{padding:5px 0}.ob-h{padding:3px 0}
