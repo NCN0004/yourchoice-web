@@ -10,7 +10,7 @@ if (isset($_GET['export'])) {
 }
 $proj = []; foreach ($rows as $x) { $proj[$x['projekt']] ??= ['farba' => $x['farba'], 'prijmy' => 0, 'zisk' => 0]; $proj[$x['projekt']]['prijmy'] += $x['prijmy']; $proj[$x['projekt']]['zisk'] += $x['zisk']; }
 $mx = max([1, ...array_map(fn($p) => $p['prijmy'], $proj)]);
-layout_top('Výsledky', 'vysledky', 'Zisk a strata každého podujatia a čísla časopisu · sumy bez DPH (NAKAC je platiteľ DPH)', btn('Excel (CSV)', url('vysledky', ['rocnik' => $r, 'projekt' => $pj, 'export' => 1])));
+layout_top('Porovnania', 'vysledky', 'Porovnanie podujatí, zisk a strata každého podujatia a čísla časopisu · sumy bez DPH (NAKAC je platiteľ DPH)', btn('Excel (CSV)', url('vysledky', ['rocnik' => $r, 'projekt' => $pj, 'export' => 1])));
 $rocniky = q("SELECT DISTINCT rocnik FROM podujatie WHERE rocnik IS NOT NULL AND rocnik<>'' ORDER BY rocnik DESC")->fetchAll(PDO::FETCH_COLUMN);
 $sum = ['prijmy' => array_sum(array_column($rows, 'prijmy')), 'naklady' => array_sum(array_column($rows, 'naklady')), 'zisk' => array_sum(array_column($rows, 'zisk'))];
 ?><div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:12px"><div class="tabs" style="margin:0"><?php foreach ($rocniky as $x) echo '<a href="' . url('vysledky', ['rocnik' => $x, 'projekt' => $pj]) . '" class="' . ($x === $r ? 'on' : '') . '">' . e($x) . '</a>'; ?><a href="<?= url('vysledky', ['rocnik' => '', 'projekt' => $pj]) ?>" class="<?= $r === '' ? 'on' : '' ?>">Všetky</a></div>
