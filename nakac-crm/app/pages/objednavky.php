@@ -1,13 +1,21 @@
 <?php
-$stav = $_GET['stav'] ?? ''; $pod = (int)($_GET['pod'] ?? 0);
-$cnt = q('SELECT stav, COUNT(*) c FROM objednavka GROUP BY stav')->fetchAll(PDO::FETCH_KEY_PAIR);
+$stav = $_GET['stav'] ?? ''; $pod = (int)($_GET['pod'] ?? 0); $pj = (int)($_GET['projekt'] ?? 0);
+if ($pod && !$pj) $pj = (int)q('SELECT projekt_id FROM podujatie WHERE id=?', [$pod])->fetchColumn();
+$cnt = q('SELECT o.stav, COUNT(*) c FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE (?=0 OR o.podujatie_id=?) AND (?=0 OR p.projekt_id=?) GROUP BY o.stav', [$pod, $pod, $pj, $pj])->fetchAll(PDO::FETCH_KEY_PAIR);
+$projekty = q('SELECT id,nazov FROM projekt ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+$pods = q("SELECT p.id, p.nazov, p.rocnik, (SELECT COUNT(*) FROM objednavka WHERE podujatie_id=p.id) n FROM podujatie p WHERE (?=0 OR p.projekt_id=?) ORDER BY p.rocnik DESC, p.datum IS NULL, p.datum, p.nazov", [$pj, $pj])->fetchAll();
 $rows = q("SELECT o.*, g.nazov org, p.nazov pod, pr.nazov projekt, pr.farba, pr.skratka, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma
  FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id
- WHERE (?='' OR o.stav=?) AND (?=0 OR o.podujatie_id=?) ORDER BY o.vytvorene DESC LIMIT 500", [$stav, $stav, $pod, $pod])->fetchAll();
+ WHERE (?='' OR o.stav=?) AND (?=0 OR o.podujatie_id=?) AND (?=0 OR p.projekt_id=?) ORDER BY o.vytvorene DESC LIMIT 500", [$stav, $stav, $pod, $pod, $pj, $pj])->fetchAll();
 layout_top('Objednávky', 'objednavky', 'Ručne zadané, importované a neskôr aj automaticky z nakac.sk', can('edit') ? btn('Nová objednávka', url('objednavka'), true) : '');
-echo '<div class="tabs"><a href="' . url('objednavky') . '" class="' . ($stav === '' ? 'on' : '') . '">Všetky ' . array_sum($cnt) . '</a>';
-foreach (STAVY as $k => $t) echo '<a href="' . url('objednavky', ['stav' => $k]) . '" class="' . ($stav === $k ? 'on' : '') . '">' . e($t) . ' ' . (int)($cnt[$k] ?? 0) . '</a>';
-echo '</div>'; card_start(); ?>
+$u = fn(array $ch) => url('objednavky', array_filter(array_merge(['projekt' => $pj, 'pod' => $pod, 'stav' => $stav], $ch), fn($v) => $v !== '' && $v !== 0 && $v !== null));
+echo '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:14px">';
+echo '<div class="tabs" style="margin:0"><a href="' . $u(['projekt' => 0, 'pod' => 0]) . '" class="' . (!$pj ? 'on' : '') . '">Všetky projekty</a>'; foreach ($projekty as $k => $t) echo '<a href="' . $u(['projekt' => $k, 'pod' => 0]) . '" class="' . ($pj === $k ? 'on' : '') . '">' . e($t) . '</a>'; echo '</div>';
+echo '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><form method="get" style="margin:0"><input type="hidden" name="p" value="objednavky">' . ($pj ? '<input type="hidden" name="projekt" value="' . $pj . '">' : '') . ($stav ? '<input type="hidden" name="stav" value="' . e($stav) . '">' : '') . '<select name="pod" onchange="this.form.submit()" style="min-width:300px;width:auto"><option value="">Podujatie / aktivita: všetky</option>';
+$rk = null; foreach ($pods as $x) { if ($x['rocnik'] !== $rk) { echo ($rk !== null ? '</optgroup>' : '') . '<optgroup label="Ročník ' . e($x['rocnik']) . '">'; $rk = $x['rocnik']; } echo '<option value="' . $x['id'] . '"' . ($pod === (int)$x['id'] ? ' selected' : '') . '>' . e($x['nazov']) . ' (' . (int)$x['n'] . ')</option>'; } echo ($rk !== null ? '</optgroup>' : '') . '</select></form>';
+echo '<div class="tabs" style="margin:0"><a href="' . $u(['stav' => '']) . '" class="' . ($stav === '' ? 'on' : '') . '">Všetky ' . array_sum($cnt) . '</a>';
+foreach (STAVY as $k => $t) echo '<a href="' . $u(['stav' => $k]) . '" class="' . ($stav === $k ? 'on' : '') . '">' . e($t) . ' ' . (int)($cnt[$k] ?? 0) . '</a>';
+echo '</div>' . ($pod || $pj ? ' <a href="' . url('objednavky') . '" class="muted" style="font-size:12.5px">× zrušiť filter</a>' : '') . '</div></div>'; card_start(); ?>
 <div class="tw"><table><tr><th>Podujatie / aktivita</th><th>Číslo</th><th>Klient</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Zdroj</th><th>Stav</th><th>Vytvorená</th></tr>
-<?php foreach ($rows as $x): ?><tr><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <span style="font-weight:500"><?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT |^Interview Day ~u', '', $x['pod'])) ?></span></td><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="font-weight:500"><?= e($x['cislo']) ?></a></td><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="color:var(--ink)"><?= e($x['org']) ?></a></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= e($x['zdroj']) ?></td><td><?= chip($x['stav']) ?></td><td><?= datum($x['vytvorene']) ?></td></tr><?php endforeach; ?></table></div>
+<?php foreach ($rows as $x): ?><tr><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <span style="font-weight:500"><?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT |^Interview Day ~u', '', $x['pod'])) ?></span></td><td style="white-space:nowrap"><a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="font-weight:500"><?= e($x['cislo']) ?></a></td><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="color:var(--ink)"><?= e($x['org']) ?></a></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= e($x['zdroj']) ?></td><td><?= chip($x['stav']) ?></td><td style="white-space:nowrap"><?= datum($x['vytvorene']) ?></td></tr><?php endforeach; ?></table></div>
 <?php card_end(); layout_bottom();
