@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 8;
+const DB_VERZIA = 9;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -61,6 +61,22 @@ function migruj(): void {
         if ($sum > 0) { q('INSERT INTO naklad (podujatie_id,polozka,kategoria,cena_bez_dph,dodavatel,zaplatene) VALUES (?,?,?,?,?,1)', [$pid, $pol, $kat, $sum, $dod]); $n++; }
     }
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'náklady časopisov',?)", ["pridané položky nákladov: $n"]);
+  }
+  if ($v < 9) { // náklady časopisov 03/2026 a 09/2026 (uhradené) + úloha pre Luciu na 09/2025 a 01/2026
+    $N = ['03/2026' => [['Tlač časopisu', 'tlac', 1060, 5, '2ip Printing Solutions s.r.o.'], ['Distribúcia časopisu', 'distribucia', 525.94, 23, 'Mediaprint - Kapa Pressegrosso, a.s.']],
+          '09/2026' => [['Tlač časopisu', 'tlac', 2395.00, 5, null], ['Rozosielanie časopisu', 'distribucia', 509.72, 23, null], ['Distribúcia časopisu', 'distribucia', 463.06, 23, 'Press Perego'], ['Grafik', 'ine', 675, 0, 'Michal Kozelský']]];
+    $n = 0;
+    foreach ($N as $c => $pol) {
+      $pid = (int)q('SELECT id FROM podujatie WHERE nazov=?', ["Kam po strednej $c"])->fetchColumn();
+      if (!$pid || q('SELECT 1 FROM naklad WHERE podujatie_id=?', [$pid])->fetchColumn()) continue;
+      foreach ($pol as [$nz, $kat, $sum, $dph, $dod]) { q('INSERT INTO naklad (podujatie_id,polozka,kategoria,cena_bez_dph,sadzba_dph,dodavatel,zaplatene) VALUES (?,?,?,?,?,?,1)', [$pid, $nz, $kat, $sum, $dph, $dod]); $n++; }
+    }
+    $lu = q("SELECT id FROM pouzivatel WHERE meno LIKE 'Luci%' OR email LIKE 'luci%' ORDER BY id LIMIT 1")->fetchColumn() ?: null;
+    foreach (['09/2025', '01/2026'] as $c) {
+      $pid = (int)q('SELECT id FROM podujatie WHERE nazov=?', ["Kam po strednej $c"])->fetchColumn() ?: null;
+      q('INSERT IGNORE INTO uloha (kluc,nazov,pouzivatel_id,podujatie_id,termin,poznamka) VALUES (?,?,?,?,?,?)', ["naklady-casopis-$c", ($lu ? '' : 'Lucia: ') . "Doplniť náklady časopisu Kam po strednej $c (tlač, distribúcia, grafik)", $lu, $pid, '2026-12-10', 'Otvorte podujatie → záložka Náklady → + Pridať náklad. Zdroj: faktúry od tlačiarne, distribúcie a grafika.']);
+    }
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'náklady časopisov 2026',?)", ["pridané položky nákladov: $n, úlohy pre Luciu: 2"]);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
