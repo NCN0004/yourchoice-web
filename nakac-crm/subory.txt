@@ -24,3 +24,7 @@ public/styl.css
 app/pages/faktury.php
 app/pages/ulohy.php
 app/pages/nastavenia.php
+app/doplnky.php
+public/prijem.php
+public/cron.php
+app/pages/hladat.php

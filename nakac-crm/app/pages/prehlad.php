@@ -2,9 +2,11 @@
 $r = rocnik_aktualny();
 $trzby = (float)q("SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.stav<>'zrusena' AND p.rocnik=?", [$r])->fetchColumn();
 $naklady = (float)q("SELECT COALESCE(SUM(n.cena_bez_dph),0) FROM naklad n JOIN podujatie p ON p.id=n.podujatie_id WHERE n.plan=0 AND p.rocnik=?", [$r])->fetchColumn();
-$nove = q("SELECT COUNT(*) FROM objednavka WHERE vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
+$nove = q("SELECT COUNT(*) FROM objednavka WHERE zdroj<>'import' AND vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
 $nezapl = q("SELECT COUNT(*) c, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL AND cislo IS NOT NULL")->fetch();
-layout_top('Prehľad', 'prehlad', 'Ročník ' . e($r) . ' · ' . date('j. n. Y'), can('edit') ? btn('Nová objednávka', url('objednavka'), true) : '');
+$hod = (int)date('G'); $pozdrav = $hod < 10 ? 'Dobré ráno' : ($hod < 18 ? 'Dobrý deň' : 'Dobrý večer');
+$dni = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+layout_top('Prehľad', 'prehlad', ucfirst($dni[(int)date('w')]) . ' ' . date('j. n. Y') . ' · ' . $pozdrav . ', ' . e(explode(' ', trim(user()['meno'] ?? ''))[0]) . ' · ročník ' . e($r), can('edit') ? btn('Nová objednávka', url('objednavka'), true) : '');
 ?>
 <div class="grid">
 <?php if (can('financie')): ?>
@@ -39,13 +41,24 @@ $o = q("SELECT o.*, g.nazov org, p.nazov pod, (SELECT SUM(mnozstvo*cena_bez_dph*
 <?php foreach ($o as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['cislo']) ?></a></td><td><?= e($x['org']) ?></td><td><?= e($x['pod']) ?></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
 </table></div><?php card_end(); ?>
 </div><div>
-<?php card_start('Tržby podľa projektu · ' . $r);
+<?php card_start('Moje úlohy na dnes', btn('Všetky', url('ulohy', ['ja' => 1])));
+$mu = q('SELECT id, nazov, termin, automaticka FROM uloha WHERE hotovo IS NULL AND termin <= CURDATE() AND (pouzivatel_id=? OR pouzivatel_id IS NULL) ORDER BY termin LIMIT 8', [user()['id']])->fetchAll();
+if (!$mu) echo '<p class="muted" style="margin:0">Na dnes nič.</p>';
+foreach ($mu as $x) echo '<div style="padding:8px 0;border-bottom:1px solid #EEF1F6;font-size:14px">' . e($x['nazov']) . ($x['automaticka'] ? ' <span class="auto">auto</span>' : '') . ($x['termin'] < date('Y-m-d') ? ' <span class="muted" style="color:#B45309">od ' . datum($x['termin']) . '</span>' : '') . '</div>';
+card_end();
+card_start('Tržby podľa projektu · ' . $r);
 $pp = q("SELECT pr.nazov projekt, pr.farba, COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) s FROM projekt pr LEFT JOIN podujatie p ON p.projekt_id=pr.id AND p.rocnik=? LEFT JOIN objednavka o ON o.podujatie_id=p.id AND o.stav<>'zrusena' LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE pr.aktivny=1 GROUP BY pr.id ORDER BY s DESC", [$r])->fetchAll();
 $mx = max(1, ...array_map(fn($x) => (float)$x['s'], $pp ?: [['s' => 1]]));
 if (can('financie')) foreach ($pp as $x): ?><div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><?= proj_dot($x) ?><b><?= eur($x['s']) ?></b></div><div class="bar"><i style="width:<?= round($x['s'] / $mx * 100) ?>%;background:<?= e($x['farba']) ?>"></i></div></div><?php endforeach; card_end(); ?>
 <?php card_start('Nové objednávky na potvrdenie');
 foreach (q("SELECT o.id,o.cislo,g.nazov FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.stav='nova' ORDER BY o.vytvorene LIMIT 8")->fetchAll() as $x)
   echo '<div style="padding:8px 0;border-bottom:1px solid #EEF1F6"><a href="' . url('objednavka', ['id' => $x['id']]) . '">' . e($x['cislo']) . '</a> · ' . e($x['nazov']) . '</div>';
-card_end(); ?>
+if (!q("SELECT 1 FROM objednavka WHERE stav='nova' LIMIT 1")->fetchColumn()) echo '<p class="muted" style="margin:0">Žiadne nové objednávky.</p>';
+card_end();
+if (can('financie')) { card_start('Nezaplatené faktúry', btn('Všetky', url('faktury', ['f' => 'neuhradene'])));
+  $nf = q("SELECT f.cislo, f.suma_s_dph, f.splatnost, g.nazov, o.id oid FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zaplatena IS NULL ORDER BY f.splatnost IS NULL, f.splatnost LIMIT 6")->fetchAll();
+  if (!$nf) echo '<p class="muted" style="margin:0">Všetko uhradené.</p>';
+  foreach ($nf as $x) { $po = $x['splatnost'] && $x['splatnost'] < date('Y-m-d'); echo '<div style="padding:8px 0;border-bottom:1px solid #EEF1F6;display:flex;justify-content:space-between;gap:10px;font-size:14px"><span><a href="' . url('objednavka', ['id' => $x['oid']]) . '">' . e($x['cislo'] ?: '–') . '</a> · ' . e($x['nazov']) . '<br><span class="muted" style="' . ($po ? 'color:#8A4512' : '') . '">' . ($po ? 'po splatnosti od ' : 'splatná ') . datum($x['splatnost']) . '</span></span><b style="white-space:nowrap">' . eur($x['suma_s_dph']) . '</b></div>'; }
+  card_end(); } ?>
 </div></div>
 <?php layout_bottom();

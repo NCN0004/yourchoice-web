@@ -63,3 +63,4 @@ function chip(string $stav): string {
 }
 function proj_dot(array $r): string { return '<span class="pj"><i style="background:' . e($r['farba']) . '"></i>' . e($r['projekt']) . '</span>'; }
 function select_opts(array $opts, $sel): string { $o = ''; foreach ($opts as $k => $v) $o .= '<option value="' . e($k) . '"' . ((string)$k === (string)$sel ? ' selected' : '') . '>' . e($v) . '</option>'; return $o; }
+require APP_DIR . '/doplnky.php';

@@ -10,6 +10,9 @@ const IKONY = [
   'chart' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   'tag' => '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   'gear' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4z"/>',
+  'bell' => '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  'dl' => '<path d="M12 4v11M7 10l5 5 5-5M4 20h16"/>',
+  'plus' => '<path d="M12 5v14M5 12h14"/>',
   'search' => '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
 ];
 function ikona(string $k): string { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . (IKONY[$k] ?? '') . '</svg>'; }
@@ -26,7 +29,11 @@ function layout_top(string $title, string $active, string $sub = '', string $act
 <?php foreach ($nav as [$p, $t, $i]): ?><a href="<?= url($p) ?>" class="<?= $p === $active ? 'on' : '' ?>"><span class="ic"><?= ikona($i) ?></span><?= e($t) ?></a><?php endforeach; ?>
 </nav><div class="me"><div class="av"><?= e(inicialy($u['meno'] ?? '')) ?></div><div><?= e($u['meno'] ?? '') ?><small><?= e(ROLY[$u['rola'] ?? ''] ?? '') ?> · <a href="<?= url('odhlasenie') ?>">odhlásiť</a></small></div></div></aside>
 <main class="main"><header class="top"><div><div class="sub"><?= $sub ?></div><h1><?= e($title) ?></h1></div><div class="acts">
-<form action="/" method="get" class="search"><input type="hidden" name="p" value="klienti"><label><?= ikona('search') ?><input name="h" placeholder="Hľadať klienta…" aria-label="Hľadať" value="<?= e($_GET['h'] ?? '') ?>"></label></form><?= $actions ?></div></header>
+<form action="/" method="get" class="search"><input type="hidden" name="p" value="hladat"><label><?= ikona('search') ?><input name="q" placeholder="Hľadať klienta, objednávku, faktúru…" aria-label="Hľadať" value="<?= e($_GET['q'] ?? '') ?>"></label></form>
+<?php $z = upozornenia(); $zs = $z['nove'] + $z['po_splatnosti'] + $z['ulohy']; ?><details class="zvon"><summary aria-label="Upozornenia"><?= ikona('bell') ?><?php if ($zs): ?><b><?= $zs > 99 ? '99+' : $zs ?></b><?php endif; ?></summary><div>
+<a href="<?= url('objednavky', ['stav' => 'nova']) ?>"><span>Nové objednávky na potvrdenie</span><b><?= $z['nove'] ?></b></a>
+<a href="<?= url('faktury', ['f' => 'po_splatnosti']) ?>"><span>Faktúry po splatnosti</span><b><?= $z['po_splatnosti'] ?></b></a>
+<a href="<?= url('ulohy', ['ja' => 1]) ?>"><span>Moje úlohy na dnes a skôr</span><b><?= $z['ulohy'] ?></b></a></div></details><?= $actions ?></div></header>
 <?php if ($f): ?><div class="flash"><?= e($f) ?></div><?php endif;
 }
 function layout_bottom(): void { echo '</main></div></body></html>'; }

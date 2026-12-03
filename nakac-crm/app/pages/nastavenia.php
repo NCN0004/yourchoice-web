@@ -1,13 +1,64 @@
 <?php
-if ($_SERVER['REQUEST_METHOD'] === 'POST') { need('admin'); $m = post('notif_komu'); if (filter_var($m, FILTER_VALIDATE_EMAIL)) { q('INSERT INTO nastavenie (kluc,hodnota) VALUES ("notif_komu",?) ON DUPLICATE KEY UPDATE hodnota=VALUES(hodnota)', [$m]); flash('Uložené.'); } else flash('Neplatná e-mailová adresa.'); go('nastavenia'); }
-$komu = q('SELECT hodnota FROM nastavenie WHERE kluc="notif_komu"')->fetchColumn() ?: 'info@nakac.sk';
-layout_top('Nastavenia', 'nastavenia', 'Používatelia, import údajov a ďalšie nastavenia');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  need('admin'); $a = post('akcia');
+  if ($a === 'notif') { $m = post('notif_komu'); if (filter_var($m, FILTER_VALIDATE_EMAIL)) { nast_uloz('notif_komu', $m); flash('Uložené.'); } else flash('Neplatná e-mailová adresa.'); }
+  if ($a === 'smtp') {
+    nast_uloz('smtp_host', post('smtp_host')); nast_uloz('smtp_port', (string)((int)post('smtp_port') ?: 465)); nast_uloz('smtp_user', post('smtp_user') ?: 'crm@nakac.sk');
+    if (post('smtp_heslo') !== '') nast_uloz('smtp_heslo', post('smtp_heslo'));
+    nast_uloz('emaily_zapnute', post('emaily_zapnute') === '1' ? '1' : '0'); nast_uloz('ranny_prehlad', post('ranny_prehlad') === '1' ? '1' : '0');
+    flash('Nastavenia e-mailov uložené.');
+  }
+  if ($a === 'test') { $ok = posli_email(nast('notif_komu', 'info@nakac.sk'), 'CRM NAKAC – skúšobný e-mail', "Toto je skúšobný e-mail z CRM NAKAC.\nAk ho čítate, odosielanie funguje.\n"); flash($ok ? 'Skúšobný e-mail odoslaný na ' . nast('notif_komu', 'info@nakac.sk') . '.' : 'E-mail sa neodoslal. Skontrolujte, či je odosielanie zapnuté, server a heslo.'); }
+  if ($a === 'novy_kluc') { nast_uloz('prijem_kluc', bin2hex(random_bytes(16))); flash('Vytvorený nový kľúč pre web. Starý prestal platiť.'); }
+  go('nastavenia');
+}
+$komu = nast('notif_komu', 'info@nakac.sk');
+layout_top('Nastavenia', 'nastavenia', 'Používatelia, import, napojenia a e-maily');
 $karty = [['import', 'Import údajov', 'Nahratie klientov, škôl, objednávok, cenníka a nákladov z tabuliek (CSV).', 'edit']];
 if (can('admin')) $karty[] = ['pouzivatelia', 'Používatelia', 'Kto sa môže prihlásiť do CRM a čo smie robiť.', 'admin'];
 echo '<div class="grid">';
 foreach ($karty as [$p, $t, $d, $r]) if (can($r)) echo '<a class="card" href="' . url($p) . '" style="text-decoration:none;color:inherit"><h2 style="margin:0 0 6px;font-size:16px">' . e($t) . '</h2><div style="color:var(--mut);font-size:14px">' . e($d) . '</div></a>';
 echo '</div>';
+
+$zap = nast('emaily_zapnute') === '1' && nast('smtp_host') !== '' && nast('smtp_heslo') !== '';
+$web = (int)q("SELECT COUNT(*) FROM objednavka WHERE zdroj='nakac'")->fetchColumn();
+$stav = fn(string $t, string $bg, string $c) => '<span class="chip" style="background:' . $bg . ';color:' . $c . '">' . $t . '</span>';
+card_start('Napojenia'); ?>
+<div class="tw"><table><tr><th>Služba</th><th>Na čo slúži</th><th>Stav</th></tr>
+<tr><td><b>Formulár na nakac.sk</b></td><td>Objednávky z webu prídu do CRM samy ako „Nová“ a vytvorí sa úloha na potvrdenie.</td><td><?= $web ? $stav('funguje · z webu ' . $web, '#E3F2E8', '#22663E') : $stav('pripravené, čaká na web', '#FFF4DE', '#8A5A00') ?></td></tr>
+<tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?= $stav('pripravuje sa', '#EEF0F1', '#55606A') ?></td></tr>
+<tr><td><b>SmartEmailing</b></td><td>Kontakty so súhlasom s novinkami sa budú posielať do zoznamu na rozosielanie.</td><td><?= $stav('nenapojené', '#EEF0F1', '#55606A') ?></td></tr>
+<tr><td><b>E-maily z crm@nakac.sk</b></td><td>Upozornenia a ranný prehľad na <?= e($komu) ?>.</td><td><?= $zap ? $stav('zapnuté', '#E3F2E8', '#22663E') : $stav('vypnuté', '#FFF4DE', '#8A5A00') ?></td></tr>
+</table></div>
+<?php card_end();
+
 card_start('Upozornenia e-mailom'); ?>
-<p class="muted" style="margin-top:0">Sem budú chodiť upozornenia z CRM (nová objednávka, neuhradená faktúra, ranný prehľad). Odosielateľ: crm@nakac.sk.</p>
-<?php if (can('admin')): ?><form method="post" class="f"><?= csrf_field() ?><label class="fl">Komu posielať<input type="email" name="notif_komu" value="<?= e($komu) ?>" required></label><div style="align-self:flex-end"><button class="btn pri">Uložiť</button></div></form><?php else: ?><p><b><?= e($komu) ?></b></p><?php endif;
-card_end(); layout_bottom();
+<p class="muted" style="margin-top:0">Odosielateľ crm@nakac.sk. Pošle sa: nová objednávka z webu a ranný prehľad (nové objednávky, faktúry po splatnosti, úlohy na dnes). Nikomu inému CRM nič nepošle.</p>
+<?php if (can('admin')): ?>
+<form method="post" class="f" style="margin-bottom:16px"><?= csrf_field() ?><input type="hidden" name="akcia" value="notif"><label class="fl">Komu posielať<input type="email" name="notif_komu" value="<?= e($komu) ?>" required></label><div style="align-self:flex-end"><button class="btn">Uložiť adresu</button></div></form>
+<form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="smtp">
+<label class="fl">Poštový server (SMTP)<input name="smtp_host" value="<?= e(nast('smtp_host')) ?>" placeholder="z Webglobe – nastavenia schránky crm@nakac.sk"></label>
+<label class="fl">Port<input name="smtp_port" value="<?= e(nast('smtp_port', '465')) ?>" inputmode="numeric"></label>
+<label class="fl">Schránka<input name="smtp_user" value="<?= e(nast('smtp_user', 'crm@nakac.sk')) ?>"></label>
+<label class="fl">Heslo schránky<input type="password" name="smtp_heslo" autocomplete="new-password" placeholder="<?= nast('smtp_heslo') !== '' ? 'uložené – nechajte prázdne' : 'zadajte heslo' ?>"></label>
+<label class="fl">Posielať upozornenia<select name="emaily_zapnute"><?= select_opts(['0' => 'nie (vypnuté)', '1' => 'áno'], nast('emaily_zapnute', '0')) ?></select></label>
+<label class="fl">Ranný prehľad o 7:00<select name="ranny_prehlad"><?= select_opts(['0' => 'nie', '1' => 'áno'], nast('ranny_prehlad', '0')) ?></select></label>
+<div style="align-self:flex-end;display:flex;gap:8px"><button class="btn pri">Uložiť</button></div></form>
+<form method="post" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="test"><button class="btn sm">Poslať skúšobný e-mail na <?= e($komu) ?></button></form>
+<?php else: ?><p><b><?= e($komu) ?></b></p><?php endif;
+card_end();
+
+card_start('Ranný prehľad – ukážka'); ?>
+<pre style="white-space:pre-wrap;font:13px/1.5 Inter,sans-serif;margin:0;color:var(--ink)"><?= e(ranny_prehlad_text()) ?></pre>
+<?php card_end();
+
+if (can('admin')) { card_start('Pre programátora webu nakac.sk'); ?>
+<p class="muted" style="margin-top:0">Formulár na nakac.sk pošle objednávku sem. Je to ako schránka na dverách: kto pozná kľúč, môže vhodiť objednávku. Kľúč nikomu inému nedávajte.</p>
+<div class="tw"><table>
+<tr><td>Adresa</td><td><code>https://crm.nakac.sk/prijem.php</code> (POST, JSON)</td></tr>
+<tr><td>Kľúč</td><td><details><summary class="btn sm">Zobraziť</summary><code style="word-break:break-all"><?= e(nast('prijem_kluc')) ?></code></details></td></tr>
+<tr><td>Príklad</td><td><code style="white-space:pre-wrap;font-size:12px">{"kluc":"…","podujatie":"Kam na vysokú Bratislava 2027","organizacia":{"nazov":"…","typ":"vysoka_skola","ico":"…","dic":"…","ic_dph":"…","ulica":"…","psc":"…","mesto":"…"},"kontakt":{"meno":"…","email":"…","telefon":"…","funkcia":"…","suhlas_novinky":true},"velkost_m2":8,"polozky":[{"nazov":"Extra káva","mnozstvo":10}],"poznamka":"…"}</code></td></tr>
+</table></div>
+<form method="post" style="margin-top:10px" onsubmit="return confirm('Vytvoriť nový kľúč? Starý prestane platiť a web bude treba upraviť.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="novy_kluc"><button class="btn sm">Vytvoriť nový kľúč</button></form>
+<?php card_end(); }
+layout_bottom();

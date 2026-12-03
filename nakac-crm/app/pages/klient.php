@@ -3,6 +3,17 @@ $id = (int)($_GET['id'] ?? 0);
 $g = $id ? q('SELECT * FROM organizacia WHERE id=?', [$id])->fetch() : null;
 if ($id && !$g) go('klienti');
 $F = ['nazov', 'typ', 'nadradena_id', 'ico', 'dic', 'ic_dph', 'ulica', 'psc', 'mesto', 'stat', 'kraj_id', 'web', 'pocet_vystavovatelov', 'poznamka'];
+if ($id && isset($_GET['gdpr'])) {
+  need('edit'); log_akcia('organizacia', $id, 'GDPR export');
+  $k = q('SELECT * FROM kontakt WHERE organizacia_id=?', [$id])->fetchAll();
+  foreach ($k as &$x) $x['udaje'] = q('SELECT druh, hodnota FROM kontakt_udaj WHERE kontakt_id=?', [$x['id']])->fetchAll(); unset($x);
+  $out = ['vygenerovane' => date('c'), 'spravca' => 'Národné kariérne centrum SK, s. r. o.', 'organizacia' => $g, 'kontakty' => $k,
+    'udaje_organizacie' => q('SELECT druh, hodnota FROM kontakt_udaj WHERE organizacia_id=? AND kontakt_id IS NULL', [$id])->fetchAll(),
+    'objednavky' => q('SELECT o.cislo, o.stav, o.vytvorene, p.nazov podujatie FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=? ORDER BY o.vytvorene', [$id])->fetchAll(),
+    'historia' => q("SELECT akcia, detail, cas FROM aktivita WHERE objekt='organizacia' AND objekt_id=? ORDER BY id", [$id])->fetchAll()];
+  header('Content-Type: application/json; charset=utf-8'); header('Content-Disposition: attachment; filename="gdpr-export-' . $id . '.json"');
+  echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   need('edit'); $akcia = post('akcia');
   if ($akcia === 'org') {
@@ -28,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $g = $g ?: array_fill_keys($F, '') + ['typ' => 'fakulta', 'stat' => 'SK', 'pocet_vystavovatelov' => 1];
 $kraje = q('SELECT id,nazov FROM kraj')->fetchAll(PDO::FETCH_KEY_PAIR);
 $parents = q("SELECT id,nazov FROM organizacia WHERE typ IN ('vysoka_skola','firma','institucia') AND id<>? ORDER BY nazov", [$id])->fetchAll(PDO::FETCH_KEY_PAIR);
-layout_top($id ? $g['nazov'] : 'Nový klient', 'klienti', '<a href="' . url('klienti') . '">Klienti</a> / ' . ($id ? 'karta klienta' : 'nový'), $id && can('edit') ? btn('Nová objednávka', url('objednavka', ['org' => $id]), true) : '');
+layout_top($id ? $g['nazov'] : 'Nový klient', 'klienti', '<a href="' . url('klienti') . '">Klienti</a> / ' . ($id ? 'karta klienta' : 'nový'), $id && can('edit') ? btn('GDPR export', url('klient', ['id' => $id, 'gdpr' => 1])) . btn('Nová objednávka', url('objednavka', ['org' => $id]), true) : '');
 $ro = can('edit') ? '' : ' disabled'; ?>
 <div class="cols"><div>
 <?php card_start('Údaje organizácie'); ?>
