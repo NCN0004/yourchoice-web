@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 4;
+const DB_VERZIA = 5;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -28,6 +28,14 @@ function migruj(): void {
     foreach (['se_user' => '', 'se_kluc' => '', 'se_zoznam' => '', 'se_zoznamy' => '[]', 'se_auto' => '0'] as $k => $d) q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]);
   }
   if ($v < 4) foreach (['report_komu' => 'igor@nakac.sk, miro@nakac.sk', 'report_zapnuty' => '1', 'report_posledny' => date('o-W')] as $k => $d) q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]); // prvý report až budúci pondelok
+  if ($v < 5) { // upratanie histórie: staré roky (podujatia do 2024) a minulé objednávky za 0 € = vybavené
+    $rok = "COALESCE(YEAR(p.datum), CAST(RIGHT(TRIM(p.nazov),4) AS UNSIGNED))";
+    $suma = "COALESCE((SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id),0)";
+    $a = q("UPDATE faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id SET f.zaplatena=COALESCE(f.splatnost,f.vystavena,p.datum,CONCAT($rok,'-12-31')) WHERE f.zaplatena IS NULL AND $rok <= 2024")->rowCount();
+    $b = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena','fakturovana') AND $rok <= 2024")->rowCount();
+    $c = q("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.stav='zaplatena' WHERE o.stav IN ('nova','potvrdena') AND $suma = 0 AND COALESCE(p.datum, CONCAT($rok,'-06-30')) < CURDATE()")->rowCount();
+    q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie histórie',?)", ["objednávky do 2024 → zaplatená: $b, faktúry do 2024 → uhradené: $a, minulé objednávky za 0 € → zaplatená: $c"]);
+  }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
 
