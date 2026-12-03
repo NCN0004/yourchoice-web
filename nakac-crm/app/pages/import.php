@@ -5,7 +5,7 @@ $TYPY = [
   'klienti' => ['Klienti (VŠ, fakulty, firmy, inštitúcie)', ['nazov' => 'Názov*', 'typ' => 'Typ', 'nadradena' => 'Patrí pod', 'ico' => 'IČO', 'dic' => 'DIČ', 'ic_dph' => 'IČ DPH', 'ulica' => 'Ulica', 'psc' => 'PSČ', 'mesto' => 'Mesto', 'web' => 'Web', 'vystavovatelia' => 'Počet vystavovateľov', 'kontakt' => 'Kontaktná osoba', 'funkcia' => 'Funkcia', 'email' => 'E‑mail(y)', 'telefon' => 'Telefón(y)', 'suhlas' => 'Súhlas s novinkami']],
   'skoly' => ['Stredné školy', ['kraj' => 'Kraj*', 'mesto' => 'Mesto*', 'nazov' => 'Názov školy*', 'kontakt' => 'Kontaktná osoba', 'email' => 'E‑mail(y)', 'telefon' => 'Telefón(y)']],
   'ucasti' => ['Účasť škôl na Kam na vysokú', ['nazov' => 'Názov školy*', 'mesto' => 'Mesto', 'zastavka' => 'Zastávka*', 'rocnik' => 'Ročník', 'datum' => 'Dátum', 'ucast' => 'Účasť* (organizovane / iba študenti / neboli)', 'pocet' => 'Počet']],
-  'cennik' => ['Cenník', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'nazov' => 'Položka*', 'jednotka' => 'Jednotka', 'velkost' => 'Veľkosť stánku m²', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %']],
+  'cennik' => ['Cenník', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'nazov' => 'Položka*', 'jednotka' => 'Jednotka (m² = cena za 1 m² stánku)', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %']],
   'objednavky' => ['História objednávok', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'podujatie' => 'Podujatie*', 'datum' => 'Dátum podujatia', 'klient' => 'Klient*', 'ico' => 'IČO', 'kontakt' => 'Kontaktná osoba', 'email' => 'E‑mail', 'polozka' => 'Položka*', 'velkost' => 'Veľkosť stánku m²', 'mnozstvo' => 'Množstvo', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %', 'vystavovatelia' => 'Počet vystavovateľov', 'stanok' => 'Stánok', 'stav' => 'Stav']],
 ];
 $SYN = ['nazov' => ['nazov', 'polozka', 'sluzba', 'nazov skoly', 'nazov strednej skoly', 'skola', 'organizacia', 'firma', 'nazov organizacie', 'vystavovatel'], 'typ' => ['typ'], 'nadradena' => ['patri pod', 'univerzita', 'nadradena'],
@@ -91,7 +91,7 @@ if ($imp && is_file("$tmpdir/{$imp['tok']}.csv")) {
         if ($typ === 'cennik') {
           $pj = projekt_id($g($r, 'projekt')); if (!$pj || $g($r, 'nazov') === '') { $stats['preskocene']++; $errors[] = "riadok $line: neznámy projekt alebo chýba položka"; continue; }
           $roc = $g($r, 'rocnik'); [$y] = explode('/', $roc . '/');
-          q('INSERT INTO cennik_polozka (projekt_id,rocnik,nazov,jednotka,velkost_m2,cena_bez_dph,sadzba_dph,platne_od,platne_do) VALUES (?,?,?,?,?,?,?,?,?)', [$pj, $roc, $g($r, 'nazov'), $g($r, 'jednotka') ?: 'ks', $g($r, 'velkost') === '' ? null : num($g($r, 'velkost')), num($g($r, 'cena')), $g($r, 'dph') === '' ? 23 : num($g($r, 'dph')), ((int)$y ?: date('Y')) . '-09-01', ((int)$y ? (int)$y + 1 : date('Y') + 1) . '-08-31']); $stats['nove']++;
+          q('INSERT INTO cennik_polozka (projekt_id,rocnik,nazov,jednotka,velkost_m2,cena_bez_dph,sadzba_dph,platne_od,platne_do,povinna) VALUES (?,?,?,?,?,?,?,?,?,?)', [$pj, $roc, $g($r, 'nazov'), preg_match('~^m2$|^m²$|za m~i', $g($r, 'jednotka')) ? 'm²' : ($g($r, 'jednotka') ?: 'ks'), $g($r, 'velkost') === '' ? null : num($g($r, 'velkost')), num($g($r, 'cena')), $g($r, 'dph') === '' ? 23 : num($g($r, 'dph')), ((int)$y ?: date('Y')) . '-09-01', ((int)$y ? (int)$y + 1 : date('Y') + 1) . '-08-31', preg_match('~registra~i', $g($r, 'nazov')) ? 1 : 0]); $stats['nove']++;
         }
         if ($typ === 'objednavky') {
           $pj = projekt_id($g($r, 'projekt')); $kl = $g($r, 'klient');

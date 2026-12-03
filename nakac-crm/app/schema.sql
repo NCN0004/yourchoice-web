@@ -100,6 +100,7 @@ CREATE TABLE cennik_polozka (
   sadzba_dph DECIMAL(4,2) NOT NULL DEFAULT 23.00,
   platne_od DATE NOT NULL, platne_do DATE NULL,
   aktivna TINYINT(1) NOT NULL DEFAULT 1,
+  povinna TINYINT(1) NOT NULL DEFAULT 0,  -- pridá sa ku každej objednávke (registračný poplatok)
   FOREIGN KEY (projekt_id) REFERENCES projekt(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_slovak_ci;
 

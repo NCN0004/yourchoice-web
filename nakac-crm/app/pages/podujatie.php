@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $v = q('SELECT * FROM vysledok_podujatia WHERE id=?', [$id])->fetch();
 $plan = (float)q('SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=? AND plan=1', [$id])->fetchColumn();
 $vyst = q("SELECT o.id,o.cislo,o.stav,o.stanok,g.nazov,g.pocet_vystavovatelov, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma,
-  (SELECT COALESCE(MAX(pocet_vystavovatelov),0) FROM objednavka_polozka WHERE objednavka_id=o.id) pv, (SELECT SUM(velkost_m2*mnozstvo) FROM objednavka_polozka WHERE objednavka_id=o.id AND velkost_m2 IS NOT NULL) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.podujatie_id=? AND o.stav<>'zrusena' ORDER BY g.nazov", [$id])->fetchAll();
+  (SELECT COALESCE(MAX(pocet_vystavovatelov),0) FROM objednavka_polozka WHERE objednavka_id=o.id) pv, (SELECT SUM(velkost_m2) FROM objednavka_polozka WHERE objednavka_id=o.id AND velkost_m2 IS NOT NULL) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.podujatie_id=? AND o.stav<>'zrusena' ORDER BY g.nazov", [$id])->fetchAll();
 if (isset($_GET['export'])) {
   header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="vystavovatelia-' . $id . '.csv"');
   $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, ['Vystavovateľ', 'Stánok', 'Veľkosť m²', 'Počet vystavovateľov', 'Stav'], ';');
