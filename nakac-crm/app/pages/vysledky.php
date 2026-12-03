@@ -41,7 +41,13 @@ $fm = fn($v, $m) => $m ? number_format($v, 0, ',', ' ') . ' €' : number_format
 <?php endforeach; ?></div>
 <?php if ($B):
 $ob = fn($pid) => q("SELECT g.id, g.nazov, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) suma, SUM(op.velkost_m2) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=? AND o.stav<>'zrusena' GROUP BY g.id, g.nazov", [$pid])->fetchAll(PDO::FETCH_UNIQUE);
-$va = $ob($A['id']); $vb = $ob($B['id']); $vsetciK = $va + $vb;
+// fakulty sa rátajú pod svoju univerzitu (vystavujú v rámci nej) – zoskupíme podľa univerzity
+$zosk = function (array $rows) { $out = [];
+  foreach ($rows as $id => $x) { $par = q("SELECT p.id, p.nazov FROM organizacia g JOIN organizacia p ON p.id=g.nadradena_id WHERE g.id=? AND g.typ='fakulta'", [$id])->fetch();
+    $k = $par ? (int)$par['id'] : (int)$id; $out[$k] ??= ['nazov' => $par ? $par['nazov'] : $x['nazov'], 'suma' => 0, 'm2' => 0, 'fak' => []];
+    $out[$k]['suma'] += (float)$x['suma']; $out[$k]['m2'] += (float)$x['m2']; if ($par) $out[$k]['fak'][] = $x['nazov']; }
+  return $out; };
+$va = $zosk($ob($A['id'])); $vb = $zosk($ob($B['id'])); $vsetciK = $va + $vb;
 $skup = ['znova' => [], 'novi' => [], 'nepr' => []];
 foreach ($vsetciK as $k => $x) $skup[isset($va[$k]) && isset($vb[$k]) ? 'znova' : (isset($va[$k]) ? 'novi' : 'nepr')][$k] = $x;
 foreach ($skup as &$g) uasort($g, fn($x, $y) => strcoll($x['nazov'], $y['nazov'])); unset($g);
@@ -56,7 +62,7 @@ $st = ['znova' => ['Prišli znova', '#22663E', '#E3F2E8', 'boli ' . $rokB . ' aj
 <?php foreach ($st as $k => [$t, $c, $bg, $pod, $src]): ?><section class="vsk-c">
 <header style="background:<?= $bg ?>;color:<?= $c ?>"><div><b><?= $t ?></b> <span class="vsk-n" style="background:<?= $c ?>"><?= count($skup[$k]) ?></span></div><div class="vsk-s"><?= e($pod) ?></div><div class="vsk-t"><?= eur($tot($skup[$k], $src)) ?></div></header>
 <ul><?php foreach ($skup[$k] as $oid => $x): $xa = $va[$oid] ?? null; $xb = $vb[$oid] ?? null; $hl = $k === 'nepr' ? $xb : $xa; $d = $k === 'znova' ? (float)$xa['suma'] - (float)$xb['suma'] : 0; ?>
-<li><a href="<?= url('klient', ['id' => $oid]) ?>" title="<?= e($x['nazov']) ?>"><?= e($x['nazov']) ?></a><span class="vsk-m"><?= $hl['m2'] ? m2txt((float)$hl['m2']) . ' m²' : '' ?></span><?php if ($k === 'znova'): ?><span class="vsk-d" title="rozdiel oproti <?= e($rokB) ?>" style="color:<?= $d > 0 ? '#22663E' : ($d < 0 ? '#9A5B00' : '#9AA4B2') ?>"><?= abs($d) < 0.005 ? '=' : ($d > 0 ? '+' : '−') . number_format(abs($d), 0, ',', ' ') . ' €' ?></span><?php endif; ?><span class="vsk-e<?= (float)$hl['suma'] == 0 ? ' z' : '' ?>"><?= (float)$hl['suma'] == 0 ? '0 €' : eur($hl['suma']) ?></span></li>
+<?php $fk = array_values(array_unique(array_merge($xa['fak'] ?? [], $xb['fak'] ?? []))); ?><li><a href="<?= url('klient', ['id' => $oid]) ?>" title="<?= e($x['nazov'] . ($fk ? "\nvrátane fakúlt:\n– " . implode("\n– ", $fk) : '')) ?>"><?= e($x['nazov']) ?><?php if ($fk): ?> <small class="muted">+ <?= count($fk) ?> <?= count($fk) === 1 ? 'fakulta' : (count($fk) < 5 ? 'fakulty' : 'fakúlt') ?></small><?php endif; ?></a><span class="vsk-m"><?= $hl['m2'] ? m2txt((float)$hl['m2']) . ' m²' : '' ?></span><?php if ($k === 'znova'): ?><span class="vsk-d" title="rozdiel oproti <?= e($rokB) ?>" style="color:<?= $d > 0 ? '#22663E' : ($d < 0 ? '#9A5B00' : '#9AA4B2') ?>"><?= abs($d) < 0.005 ? '=' : ($d > 0 ? '+' : '−') . number_format(abs($d), 0, ',', ' ') . ' €' ?></span><?php endif; ?><span class="vsk-e<?= (float)$hl['suma'] == 0 ? ' z' : '' ?>"><?= (float)$hl['suma'] == 0 ? '0 €' : eur($hl['suma']) ?></span></li>
 <?php endforeach; if (!$skup[$k]): ?><li class="muted">nikto</li><?php endif; ?></ul></section>
 <?php endforeach; ?></div>
 <?php endif; ?><?php if ((float)$A['naklady'] == 0): ?><p class="muted" style="margin-bottom:0">Pri „<?= e($A['nazov']) ?>“ ešte nie sú zapísané náklady, zisk je preto zatiaľ len odhad.</p><?php endif; endif;
