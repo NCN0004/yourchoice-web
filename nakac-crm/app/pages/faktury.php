@@ -49,7 +49,7 @@ echo ($pod || $pj ? '<a href="' . url('faktury') . '" class="muted" style="font-
 <?php if (!$todo): ?><tr><td colspan="6" class="muted">Všetko vyfakturované.</td></tr><?php endif; ?></table></div>
 <p class="muted" style="margin-bottom:0"><button class="btn" disabled title="Pripravuje sa">Vystaviť vybrané v SuperFaktúre</button> &nbsp;Tlačidlo začne fungovať po napojení SuperFaktúry.</p>
 <?php card_end();
-echo '<div class="tabs">'; foreach (['' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . $u(['f' => $kk]) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
+echo '<div id="vystavene" style="scroll-margin-top:16px"></div><div class="tabs">'; foreach (['' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . $u(['f' => $kk]) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
 card_start('Vystavené faktúry'); ?>
 <div class="tw"><table><tr><th>Faktúra</th><th>Klient</th><th>Projekt</th><th>Objednávka</th><th class="r">Bez DPH</th><th class="r">S DPH</th><th>Splatnosť</th><th>Stav</th></tr>
 <?php foreach ($rows as $x): $po = !$x['zaplatena'] && $x['splatnost'] && $x['splatnost'] < date('Y-m-d'); ?><tr><td><?= e($x['cislo'] ?: '–') ?></td><td><?= e($x['org']) ?></td><td><?= proj_dot($x) ?></td><td><a href="<?= url('objednavka', ['id' => $x['oid']]) ?>"><?= e($x['obj']) ?></a></td><td class="r"><?= eur($x['suma_bez_dph']) ?></td><td class="r"><?= eur($x['suma_s_dph']) ?></td><td style="<?= $po ? 'color:#8A4512;font-weight:600' : '' ?>"><?= datum($x['splatnost']) ?></td>
