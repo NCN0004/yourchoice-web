@@ -277,3 +277,10 @@ function report_ak_treba(): void {
   nast_uloz('report_posledny', $tyzden); // zapísať vopred, aby neodišiel dvakrát
   if (!report_posli()) { nast_uloz('report_posledny', ''); error_log('CRM: týždenný report sa neodoslal'); }
 }
+
+// štítok druhu aktivity podľa projektu (Výstava / Veľtrh práce / Časopis / Interview Day)
+function druh_stitok(?string $skratka, ?string $farba): string {
+  $t = ['KNV' => 'Výstava', 'JS' => 'Veľtrh práce', 'KPS' => 'Časopis', 'ID' => 'Interview Day', 'KNS' => 'Výstava'][$skratka ?? ''] ?? ($skratka ?? '');
+  $f = $farba ?: '#556173';
+  return '<span class="chip" style="background:' . e($f) . '1F;color:' . e($f) . ';font-weight:700;white-space:nowrap">' . e($t) . '</span>';
+}

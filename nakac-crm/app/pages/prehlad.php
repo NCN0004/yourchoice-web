@@ -36,9 +36,9 @@ foreach ($ev as $x):
 <div style="text-align:right;white-space:nowrap"><div style="font-weight:600"><?php $n = (int)$x['obj']; $f = $n === 1 ? 0 : ($n >= 2 && $n <= 4 ? 1 : 2); echo $n . ' ' . ($cas ? ['inzerent', 'inzerenti', 'inzerentov'] : ['vystavovateľ', 'vystavovatelia', 'vystavovateľov'])[$f]; ?></div><?php if (can('financie')): ?><div class="muted"><?= eur($x['trzby']) ?> bez DPH</div><?php endif; ?></div></div>
 <?php endforeach; card_end(); ?>
 <?php card_start('Posledné objednávky', btn('Všetky', url('objednavky')));
-$o = q("SELECT o.*, g.nazov org, p.nazov pod, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id ORDER BY o.vytvorene DESC LIMIT 8")->fetchAll(); ?>
+$o = q("SELECT o.*, g.nazov org, p.nazov pod, pr.skratka, pr.farba, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id ORDER BY o.vytvorene DESC LIMIT 8")->fetchAll(); ?>
 <div class="tw"><table><tr><th>Č.</th><th>Klient</th><th>Podujatie</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
-<?php foreach ($o as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['cislo']) ?></a></td><td><?= e($x['org']) ?></td><td><?= e($x['pod']) ?></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
+<?php foreach ($o as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['cislo']) ?></a></td><td><?= e($x['org']) ?></td><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT ~u', '', $x['pod'])) ?></td><?php if (can('financie')): ?><td class="r" style="white-space:nowrap"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
 </table></div><?php card_end(); ?>
 </div><div>
 <?php card_start('Moje úlohy na dnes', btn('Všetky', url('ulohy', ['ja' => 1])));
