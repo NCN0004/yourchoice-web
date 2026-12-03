@@ -31,14 +31,14 @@ foreach ($ev as $x):
   $dni = (int)floor((strtotime($x['kedy']) - strtotime(date('Y-m-d'))) / 86400);
   $kedy = $cas ? 'vychádza ' . date('n/Y', strtotime($x['kedy'])) : datum($x['kedy']) . ($dni === 0 ? ' · dnes' : ($dni > 0 ? ' · o ' . $dni . ' ' . ($dni === 1 ? 'deň' : ($dni < 5 ? 'dni' : 'dní')) : '')); ?>
 <div style="display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F6">
-<div><span class="chip" style="background:<?= e($x['farba']) ?>1F;color:<?= e($x['farba']) ?>;font-weight:700"><?= e($typ) ?></span></div>
+<div><?= druh_stitok($x['skratka'], $x['farba']) ?></div>
 <div style="min-width:0"><a href="<?= url('podujatie', ['id' => $x['id']]) ?>" style="font-weight:600;text-decoration:none;color:var(--ink)"><?= e($x['nazov']) ?></a><div class="muted"><?= e($kedy) ?><?= $x['miesto'] ? ' · ' . e($x['miesto']) : '' ?></div></div>
 <div style="text-align:right;white-space:nowrap"><div style="font-weight:600"><?php $n = (int)$x['obj']; $f = $n === 1 ? 0 : ($n >= 2 && $n <= 4 ? 1 : 2); echo $n . ' ' . ($cas ? ['inzerent', 'inzerenti', 'inzerentov'] : ['vystavovateľ', 'vystavovatelia', 'vystavovateľov'])[$f]; ?></div><?php if (can('financie')): ?><div class="muted"><?= eur($x['trzby']) ?> bez DPH</div><?php endif; ?></div></div>
 <?php endforeach; card_end(); ?>
 <?php card_start('Posledné objednávky', btn('Všetky', url('objednavky')));
 $o = q("SELECT o.*, g.nazov org, p.nazov pod, pr.skratka, pr.farba, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id ORDER BY o.vytvorene DESC LIMIT 8")->fetchAll(); ?>
-<div class="tw"><table><tr><th>Č.</th><th>Klient</th><th>Podujatie</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
-<?php foreach ($o as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['cislo']) ?></a></td><td><?= e($x['org']) ?></td><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT ~u', '', $x['pod'])) ?></td><?php if (can('financie')): ?><td class="r" style="white-space:nowrap"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
+<div class="tw"><table><tr><th>Podujatie / aktivita</th><th>Číslo</th><th>Klient</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
+<?php foreach ($o as $x): ?><tr><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <span style="font-weight:500"><?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT ~u', '', $x['pod'])) ?></span></td><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['cislo']) ?></a></td><td><?= e($x['org']) ?></td><?php if (can('financie')): ?><td class="r" style="white-space:nowrap"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
 </table></div><?php card_end(); ?>
 </div><div>
 <?php card_start('Moje úlohy na dnes', btn('Všetky', url('ulohy', ['ja' => 1])));

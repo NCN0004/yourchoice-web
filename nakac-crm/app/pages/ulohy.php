@@ -28,7 +28,7 @@ foreach ($rows as $x) {
 $TYP = ['KNV' => 'KNV', 'JS' => 'JobSpoT', 'KPS' => 'Časopis', 'ID' => 'Interview Day', 'KNS' => 'Kam na strednú'];
 layout_top('Úlohy', 'ulohy', 'Ručné aj automatické úlohy (napr. 14 dní pred uzávierkou, nové objednávky z webu, faktúry po splatnosti)');
 echo '<div class="tabs"><a href="' . url('ulohy') . '" class="' . (!$ja ? 'on' : '') . '">Všetky</a><a href="' . url('ulohy', ['ja' => 1]) . '" class="' . ($ja ? 'on' : '') . '">Moje</a></div>';
-if (can('edit')) { ?><details class="card" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:600">+ Nová úloha</summary>
+if (can('edit')) { ?><details class="card" style="margin-bottom:16px" <?= !empty($_GET['nova']) ? 'open' : '' ?>><summary style="cursor:pointer;font-weight:600">+ Nová úloha</summary>
 <form method="post" class="f" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="akcia" value="pridaj"><label class="fl" style="flex:3 1 260px">Úloha<input name="nazov" placeholder="Napr. Zavolať UK kvôli zmluve" required></label><label class="fl">Komu<select name="kto"><option value="">– ktokoľvek –</option><?= select_opts($ludia, $u['id']) ?></select></label><label class="fl">Termín<input type="date" name="termin" value="<?= $dnes ?>"></label><label class="fl">Podujatie<select name="pod"><option value="">–</option><?= select_opts($pods, '') ?></select></label><div style="align-self:flex-end"><button class="btn pri">Pridať</button></div></form></details>
 <?php } ?>
 <div class="kanban"><?php foreach ($stl as $nazov => $ulohy): ?><div><h3><span><?= e($nazov) ?></span><span><?= count($ulohy) ?></span></h3>
