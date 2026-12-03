@@ -15,6 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $r = se_zoznamy_nacitaj(); flash($r['ok'] ? 'SmartEmailing pripojený – načítaných zoznamov: ' . count($r['zoznamy']) . '.' : 'SmartEmailing sa nepodarilo pripojiť (' . ($r['kod'] ?? 0) . '). Skontrolujte meno a API kľúč.');
   }
   if ($a === 'se_odosli') { $r = se_odosli(500); flash($r['ok'] ? 'Do SmartEmailingu odoslaných kontaktov: ' . $r['pocet'] . '.' : $r['chyba']); }
+  if ($a === 'report') {
+    $adr = array_filter(array_map('trim', preg_split('~[,;]~', post('report_komu'))), fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL));
+    if ($adr) nast_uloz('report_komu', implode(', ', $adr)); nast_uloz('report_zapnuty', post('report_zapnuty') === '1' ? '1' : '0'); flash('Týždenný report uložený.');
+  }
+  if ($a === 'report_teraz') flash(report_posli() ? 'Týždenný report odoslaný na ' . nast('report_komu') . '.' : 'Report sa neodoslal – skontrolujte nastavenie e-mailov.');
   if ($a === 'novy_kluc') { nast_uloz('prijem_kluc', bin2hex(random_bytes(16))); flash('Vytvorený nový kľúč pre web. Starý prestal platiť.'); }
   go('nastavenia');
 }
@@ -68,9 +73,13 @@ card_start('Upozornenia e-mailom'); ?>
 <?php else: ?><p><b><?= e($komu) ?></b></p><?php endif;
 card_end();
 
-card_start('Ranný prehľad – ukážka'); ?>
-<pre style="white-space:pre-wrap;font:13px/1.5 Inter,sans-serif;margin:0;color:var(--ink)"><?= e(ranny_prehlad_text()) ?></pre>
+card_start('Týždenný report (pondelok 8:00)'); ?>
+<p class="muted" style="margin-top:0">Každý pondelok o 8:00 príde e-mail so stavom projektov. Projekt bez naplánovanej aktivity (napr. JobSpoT po veľtrhu) sa v ňom nezobrazí. Ak v pondelok ráno nikto CRM neotvorí, odíde pri prvom otvorení.</p>
+<?php if (can('admin')): ?><form method="post" class="f" style="margin-bottom:12px"><?= csrf_field() ?><input type="hidden" name="akcia" value="report"><label class="fl" style="flex:3 1 300px">Komu (oddeľte čiarkou)<input name="report_komu" value="<?= e(nast('report_komu', 'igor@nakac.sk, miro@nakac.sk')) ?>"></label><label class="fl">Posielať<select name="report_zapnuty"><?= select_opts(['1' => 'áno', '0' => 'nie'], nast('report_zapnuty', '1')) ?></select></label><div style="align-self:flex-end"><button class="btn pri">Uložiť</button></div></form>
+<form method="post" style="margin-bottom:14px" onsubmit="return confirm('Poslať týždenný report teraz na <?= e(nast('report_komu')) ?>?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="report_teraz"><button class="btn sm">Poslať report teraz</button></form><?php endif; ?>
+<details><summary class="btn sm">Ukážka reportu s dnešnými číslami</summary><div style="margin-top:12px"><?= report_html(report_data()) ?></div></details>
 <?php card_end();
+
 
 if (can('admin')) { card_start('Pre programátora webu nakac.sk'); ?>
 <p class="muted" style="margin-top:0">Formulár na nakac.sk pošle objednávku sem. Je to ako schránka na dverách: kto pozná kľúč, môže vhodiť objednávku. Kľúč nikomu inému nedávajte.</p>

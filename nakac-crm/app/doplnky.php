@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 3;
+const DB_VERZIA = 4;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -27,6 +27,7 @@ function migruj(): void {
     db()->exec('ALTER TABLE kontakt ADD COLUMN IF NOT EXISTS se_odoslane DATETIME NULL');
     foreach (['se_user' => '', 'se_kluc' => '', 'se_zoznam' => '', 'se_zoznamy' => '[]', 'se_auto' => '0'] as $k => $d) q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]);
   }
+  if ($v < 4) foreach (['report_komu' => 'igor@nakac.sk, miro@nakac.sk', 'report_zapnuty' => '1', 'report_posledny' => date('o-W')] as $k => $d) q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]); // prvý report až budúci pondelok
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
 
@@ -53,6 +54,7 @@ function ulohy_generuj(): void {
   // faktúry po splatnosti
   foreach (q("SELECT f.id, f.cislo, f.objednavka_id, g.nazov, o.organizacia_id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zaplatena IS NULL AND f.splatnost < CURDATE()")->fetchAll() as $f)
     uloha_auto('upomienka-' . $f['id'], 'Upomienka – faktúra ' . ($f['cislo'] ?: '') . ' – ' . $f['nazov'], date('Y-m-d'), ['obj' => $f['objednavka_id'], 'org' => $f['organizacia_id']]);
+  report_ak_treba();
   se_auto();
 }
 
@@ -67,7 +69,7 @@ function upozornenia(): array {
 }
 
 // jednoduché odoslanie e-mailu cez SMTP (SSL, port 465) – iba ak je to v Nastaveniach zapnuté
-function posli_email(string $komu, string $predmet, string $text): bool {
+function posli_email(string $komu, string $predmet, string $text, string $html = ''): bool {
   if (nast('emaily_zapnute') !== '1' || nast('smtp_host') === '' || nast('smtp_heslo') === '') return false;
   $host = nast('smtp_host'); $port = (int)nast('smtp_port', '465'); $user = nast('smtp_user', 'crm@nakac.sk');
   $s = @stream_socket_client(($port === 465 ? 'ssl://' : 'tcp://') . $host . ':' . $port, $en, $es, 15);
@@ -78,9 +80,14 @@ function posli_email(string $komu, string $predmet, string $text): bool {
   if ($port === 587) { $w('STARTTLS'); stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_CLIENT); $w('EHLO crm.nakac.sk'); }
   $w('AUTH LOGIN'); $w(base64_encode($user)); $ok = $w(base64_encode(nast('smtp_heslo')));
   if (strpos($ok, '235') !== 0) { error_log('CRM e-mail: prihlásenie zlyhalo'); fclose($s); return false; }
-  $w("MAIL FROM:<$user>"); $w("RCPT TO:<$komu>"); $w('DATA');
-  $h = "From: CRM NAKAC <$user>\r\nTo: <$komu>\r\nSubject: =?UTF-8?B?" . base64_encode($predmet) . "?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\nDate: " . date('r') . "\r\n\r\n";
-  $res = $w($h . chunk_split(base64_encode($text)) . "\r\n.");
+  $adr = array_values(array_filter(array_map('trim', preg_split('~[,;]~', $komu)), fn($a) => filter_var($a, FILTER_VALIDATE_EMAIL)));
+  if (!$adr) { fclose($s); return false; }
+  $w("MAIL FROM:<$user>"); foreach ($adr as $a) $w("RCPT TO:<$a>"); $w('DATA');
+  $h = "From: CRM NAKAC <$user>\r\nTo: " . implode(', ', array_map(fn($a) => "<$a>", $adr)) . "\r\nSubject: =?UTF-8?B?" . base64_encode($predmet) . "?=\r\nMIME-Version: 1.0\r\nDate: " . date('r') . "\r\n";
+  if ($html !== '') { $b = 'b' . bin2hex(random_bytes(8));
+    $body = "Content-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text)) . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$b--\r\n";
+  } else $body = "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text));
+  $res = $w($h . $body . "\r\n.");
   $w('QUIT'); fclose($s);
   return strpos($res, '250') === 0;
 }
@@ -174,3 +181,99 @@ function se_odosli(int $limit = 500): array {
   return ['ok' => true, 'pocet' => count($ids), 'chyba' => ''];
 }
 function se_auto(): void { if (nast('se_auto') === '1' && nast('se_zoznam') !== '') { $r = se_odosli(200); if (!$r['ok']) error_log('CRM SmartEmailing: ' . $r['chyba']); } }
+
+// ---- Týždenný report (pondelok 8:00) ----
+function report_data(): array {
+  $r = rocnik_aktualny();
+  $sumaObj = "(SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka_polozka op WHERE op.objednavka_id=o.id)";
+  $k = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=?", [$r])->fetch();
+  $nf = q('SELECT COUNT(*) n, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL')->fetch();
+  $tyzden = (float)q("SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.zdroj<>'import' AND o.stav<>'zrusena' AND o.vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
+  $proj = [];
+  foreach (q("SELECT id, nazov, skratka, farba FROM projekt ORDER BY id")->fetchAll() as $pr) {
+    // najbližšie podujatie / číslo časopisu (časopis: mesiac z názvu, napr. 01/2027)
+    $dalsie = q("SELECT * FROM (SELECT p.*, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) kedy FROM podujatie p WHERE p.projekt_id=?) t
+      WHERE (t.datum IS NOT NULL AND t.datum >= CURDATE()) OR (t.datum IS NULL AND t.kedy >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) ORDER BY t.kedy LIMIT 4", [$pr['id']])->fetchAll();
+    if (!$dalsie) continue; // projekt bez naplánovanej aktivity (napr. JobSpoT po veľtrhu) sa v reporte nezobrazí
+    $akt = [];
+    foreach ($dalsie as $d) {
+      $v = q("SELECT v.prijmy, v.naklady, v.zisk, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') kto,
+        (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') m2,
+        (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove,
+        (SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.stav<>'zrusena' AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove_suma
+        FROM vysledok_podujatia v WHERE v.id=?", [$d['id']])->fetch();
+      $vlani = null;
+      if ($d['mesto'] && $d['druh'] === 'podujatie') { [$y] = explode('/', $d['rocnik']);
+        $vid = q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? ORDER BY datum DESC LIMIT 1", [$pr['id'], $d['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2)])->fetchColumn();
+        if ($vid) $vlani = q("SELECT v.prijmy, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') kto,
+          (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') m2 FROM vysledok_podujatia v WHERE v.id=?", [$vid])->fetch(); }
+      $akt[] = $d + ['v' => $v, 'vlani' => $vlani];
+    }
+    $rok = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady, COUNT(*) n FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=? AND p.projekt_id=?", [$r, $pr['id']])->fetch();
+    $proj[] = $pr + ['akt' => $akt, 'rok' => $rok];
+  }
+  // čo treba tento týždeň (najviac 4 body)
+  $treba = [];
+  foreach ($proj as $p) foreach ($p['akt'] as $a) { $dni = (int)floor((strtotime($a['kedy']) - strtotime(date('Y-m-d'))) / 86400);
+    if ($a['druh'] === 'podujatie' && $dni <= 60 && (float)$a['v']['naklady'] == 0) $treba[] = $a['nazov'] . ': o ' . $dni . ' dní, zatiaľ nie sú zapísané náklady';
+    if ($a['uzavierka'] && $a['uzavierka'] >= date('Y-m-d') && $a['uzavierka'] <= date('Y-m-d', strtotime('+14 days'))) $treba[] = $a['nazov'] . ': uzávierka ' . datum($a['uzavierka']); }
+  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id)")->fetchColumn();
+  if ($nevyf) $treba[] = 'Vyfakturovať potvrdené objednávky: ' . $nevyf;
+  $po = (int)q('SELECT COUNT(*) FROM faktura WHERE zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn();
+  if ($po) $treba[] = 'Faktúry po splatnosti: ' . $po . ' – poslať upomienky';
+  $ul = (int)q('SELECT COUNT(*) FROM uloha WHERE hotovo IS NULL AND termin <= CURDATE() + INTERVAL 7 DAY')->fetchColumn();
+  if ($ul) $treba[] = 'Otvorené úlohy na tento týždeň: ' . $ul;
+  return ['rocnik' => $r, 'k' => $k, 'nf' => $nf, 'tyzden' => $tyzden, 'proj' => $proj, 'treba' => array_slice($treba, 0, 4)];
+}
+function report_html(array $d): string {
+  $E = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); $eu = fn($v) => number_format((float)$v, 0, ',', ' ') . ' €';
+  $od = date('j. n.', strtotime('-7 days')); $do = date('j. n.', strtotime('-1 day'));
+  $TYP = ['KNV' => 'Roadshow', 'KPS' => 'Časopis', 'JS' => 'JobSpoT', 'ID' => 'Interview Day', 'KNS' => 'Kam na strednú'];
+  $h = '<div style="background:#F4F6F9;padding:20px 0;font-family:Arial,Helvetica,sans-serif;color:#1A2433"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #E1E6EE;border-radius:12px;border-collapse:separate;overflow:hidden">';
+  $h .= '<tr><td style="background:#0F2A5C;padding:16px 20px;border-radius:12px 12px 0 0"><div style="color:#fff;font-size:18px;font-weight:bold">Týždenný report NAKAC</div><div style="color:#A8B6CC;font-size:13px">' . $E(date('j. n. Y')) . ' · týždeň ' . $od . ' – ' . $do . ' · ročník ' . $E($d['rocnik']) . '</div></td></tr><tr><td style="padding:16px 20px">';
+  $h .= '<p style="margin:0 0 12px;font-size:14px;color:#556173">Dobré ráno, toto je stav projektov. Všetky sumy sú bez DPH.</p>';
+  $kp = fn($l, $v, $s, $c = '#1A2433') => '<td width="33%" style="background:#F4F6F9;border-radius:8px;padding:10px 12px;vertical-align:top"><div style="font-size:12px;color:#556173">' . $l . '</div><div style="font-size:20px;font-weight:bold;color:' . $c . '">' . $v . '</div><div style="font-size:12px;color:#556173">' . $s . '</div></td>';
+  $h .= '<table role="presentation" width="100%" cellspacing="8" cellpadding="0" style="margin:0 -8px 6px"><tr>' . $kp('Tržby ročníka', $eu($d['k']['prijmy']), '+ ' . $eu($d['tyzden']) . ' za týždeň') . $kp('Zisk ročníka', $eu($d['k']['prijmy'] - $d['k']['naklady']), 'náklady ' . $eu($d['k']['naklady']), '#174FBF') . $kp('Nezaplatené faktúry', (int)$d['nf']['n'], $eu($d['nf']['s']) . ' s DPH') . '</tr></table>';
+  if ($d['treba']) { $h .= '<div style="background:#FFF4DE;border:1px solid #F2D08A;border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:13px;line-height:1.6;color:#7A5410"><b>Tento týždeň treba</b><br>'; foreach ($d['treba'] as $i => $t) $h .= ($i + 1) . '. ' . $E($t) . '<br>'; $h .= '</div>'; }
+  foreach ($d['proj'] as $p) {
+    $h .= '<div style="border-top:1px solid #E1E6EE;padding-top:12px;margin-bottom:14px"><div style="margin-bottom:6px"><span style="background:' . $E($p['farba']) . '22;color:' . $E($p['farba']) . ';font-size:12px;font-weight:bold;padding:2px 9px;border-radius:99px">' . $E($TYP[$p['skratka']] ?? $p['skratka']) . '</span> <span style="font-size:15px;font-weight:bold">' . $E($p['nazov']) . '</span></div>';
+    $prv = $p['akt'][0]; $cas = $prv['druh'] === 'cislo_casopisu' || $p['skratka'] === 'KPS';
+    $dni = (int)floor((strtotime($prv['kedy']) - strtotime(date('Y-m-d'))) / 86400);
+    $h .= '<div style="font-size:13px;color:#556173;margin-bottom:6px">Najbližšie: ' . $E($prv['nazov']) . ' · ' . ($cas ? 'vychádza ' . date('n/Y', strtotime($prv['kedy'])) : $E(datum($prv['kedy'])) . ' · o ' . $dni . ' dní') . '</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px">';
+    $row = fn($a, $b, $c = '', $cc = '#556173') => '<tr><td style="padding:4px 0;color:#556173">' . $a . '</td><td align="right" style="padding:4px 0">' . $b . '</td><td align="right" width="170" style="padding:4px 0;color:' . $cc . '">' . $c . '</td></tr>';
+    if ($cas) { foreach ($p['akt'] as $a) $h .= $row('Číslo ' . $E(preg_replace('~^.*?(\d{2}/\d{4}).*$~', '$1', $a['nazov'])), (int)$a['v']['kto'] . ' inzer.', $eu($a['v']['prijmy']), '#1A2433');
+      $h .= $row('Nové inzeráty za týždeň', array_sum(array_map(fn($a) => (int)$a['v']['nove'], $p['akt'])), $eu(array_sum(array_map(fn($a) => (float)$a['v']['nove_suma'], $p['akt']))));
+    } else { $v = $prv['v']; $vl = $prv['vlani']; $rozd = fn($a, $b) => ($a - $b >= 0 ? '+' : '−') . abs(round($a - $b));
+      $h .= $row('Vystavovatelia', (int)$v['kto'], $vl ? 'vlani ' . (int)$vl['kto'] . ' (' . $rozd($v['kto'], $vl['kto']) . ')' : '');
+      $h .= $row('Predaná plocha', round((float)$v['m2']) . ' m²', $vl ? 'vlani ' . round((float)$vl['m2']) . ' m² (' . $rozd($v['m2'], $vl['m2']) . ')' : '');
+      $pct = $vl && $vl['prijmy'] > 0 ? round(($v['prijmy'] - $vl['prijmy']) / $vl['prijmy'] * 100) : null;
+      $h .= $row('Tržby ' . $E($prv['mesto'] ?: ''), $eu($v['prijmy']), $vl ? 'vlani ' . $eu($vl['prijmy']) . ($pct !== null ? ' (' . ($pct >= 0 ? '+' : '−') . abs($pct) . ' %)' : '') : '', $pct !== null && $pct >= 0 ? '#22663E' : '#556173');
+      $h .= $row('Nové objednávky za týždeň', (int)$v['nove'], $eu($v['nove_suma']));
+      foreach (array_slice($p['akt'], 1) as $a) $h .= $row('Ďalej: ' . $E($a['nazov']), (int)$a['v']['kto'] . ' vyst.', $eu($a['v']['prijmy']), '#1A2433'); }
+    $h .= $row('Celý ročník', $eu($p['rok']['prijmy']), 'zisk ' . $eu($p['rok']['prijmy'] - $p['rok']['naklady']));
+    $h .= '</table></div>';
+  }
+  $h .= '<div style="border-top:1px solid #E1E6EE;padding-top:10px;font-size:12px;color:#8592A6">Odoslané z crm@nakac.sk · podrobnosti v CRM: <a href="https://crm.nakac.sk" style="color:#174FBF">crm.nakac.sk</a></div></td></tr></table></div>';
+  return $h;
+}
+function report_text(array $d): string {
+  $eu = fn($v) => number_format((float)$v, 0, ',', ' ') . ' €';
+  $t = "Týždenný report NAKAC – " . date('j. n. Y') . "\n\nTržby ročníka: " . $eu($d['k']['prijmy']) . "\nZisk ročníka: " . $eu($d['k']['prijmy'] - $d['k']['naklady']) . "\nNezaplatené faktúry: " . (int)$d['nf']['n'] . "\n\n";
+  if ($d['treba']) $t .= "TENTO TÝŽDEŇ TREBA\n" . implode("\n", array_map(fn($x) => "– $x", $d['treba'])) . "\n\n";
+  foreach ($d['proj'] as $p) { $t .= mb_strtoupper($p['nazov']) . "\n"; foreach ($p['akt'] as $a) $t .= "– {$a['nazov']}: " . (int)$a['v']['kto'] . ' · ' . $eu($a['v']['prijmy']) . "\n"; $t .= "\n"; }
+  return $t . "CRM: https://crm.nakac.sk\n";
+}
+function report_posli(): bool {
+  $d = report_data();
+  return posli_email(nast('report_komu', 'igor@nakac.sk, miro@nakac.sk'), 'Týždenný report NAKAC – ' . date('j. n. Y'), report_text($d), report_html($d));
+}
+// odošle sa v pondelok od 8:00 (alebo pri prvom otvorení CRM po tomto čase), najviac raz za týždeň
+function report_ak_treba(): void {
+  if (nast('report_zapnuty') !== '1') return;
+  $tyzden = date('o-W');
+  if (nast('report_posledny') === $tyzden) return;
+  $pondelok8 = strtotime('monday this week 08:00');
+  if (time() < $pondelok8) return;
+  nast_uloz('report_posledny', $tyzden); // zapísať vopred, aby neodišiel dvakrát
+  if (!report_posli()) { nast_uloz('report_posledny', ''); error_log('CRM: týždenný report sa neodoslal'); }
+}
