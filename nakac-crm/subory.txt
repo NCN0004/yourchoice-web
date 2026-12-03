@@ -21,3 +21,6 @@ public/instalacia.php
 public/logo.png
 public/robots.txt
 public/styl.css
+app/pages/faktury.php
+app/pages/ulohy.php
+app/pages/nastavenia.php
