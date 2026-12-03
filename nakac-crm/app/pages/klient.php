@@ -34,6 +34,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       foreach (preg_split('~[,;\n]+~', $txt) as $x) if (trim($x) !== '') q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$id, $kid, $druh, trim($x)]);
     log_akcia('organizacia', $id, 'kontakt uložený', post('meno')); flash('Kontakt uložený.'); go('klient', ['id' => $id]);
   }
+  if ($akcia === 'zmaz' && $id) {
+    $n = (int)q('SELECT COUNT(*) FROM objednavka WHERE organizacia_id=?', [$id])->fetchColumn();
+    if ($n) { flash("Klient má $n objednávok, preto sa nedá zmazať. Ak je to duplikát, zlúčte ho s iným klientom (dole na karte)."); go('klient', ['id' => $id]); }
+    q('UPDATE uloha SET organizacia_id=NULL WHERE organizacia_id=?', [$id]); q('UPDATE organizacia SET nadradena_id=NULL WHERE nadradena_id=?', [$id]);
+    q('DELETE FROM organizacia WHERE id=?', [$id]); log_akcia('organizacia', $id, 'zmazaný', $g['nazov']); flash('Klient „' . $g['nazov'] . '“ zmazaný.'); go('klienti');
+  }
+  if ($akcia === 'zluc' && $id) {
+    $t = (int)post('ciel'); $tg = $t && $t !== $id ? q('SELECT * FROM organizacia WHERE id=?', [$t])->fetch() : null;
+    if (!$tg) { flash('Vyberte klienta, do ktorého sa má zlúčiť.'); go('klient', ['id' => $id]); }
+    db()->beginTransaction();
+    q('UPDATE objednavka SET organizacia_id=? WHERE organizacia_id=?', [$t, $id]); q('UPDATE kontakt SET organizacia_id=? WHERE organizacia_id=?', [$t, $id]);
+    q('UPDATE kontakt_udaj SET organizacia_id=? WHERE organizacia_id=?', [$t, $id]); q('UPDATE uloha SET organizacia_id=? WHERE organizacia_id=?', [$t, $id]);
+    q('UPDATE IGNORE ucast_skoly SET organizacia_id=? WHERE organizacia_id=?', [$t, $id]); q('UPDATE organizacia SET nadradena_id=? WHERE nadradena_id=?', [$t, $id]);
+    foreach (['ico', 'dic', 'ic_dph', 'ulica', 'psc', 'mesto', 'web', 'kraj_id'] as $k) if (($tg[$k] ?? '') === '' || $tg[$k] === null) q("UPDATE organizacia SET $k=? WHERE id=?", [$g[$k], $t]);
+    q('DELETE FROM organizacia WHERE id=?', [$id]); db()->commit();
+    log_akcia('organizacia', $t, 'zlúčený s klientom', $g['nazov']); flash('„' . $g['nazov'] . '“ zlúčený do „' . $tg['nazov'] . '“ – objednávky aj kontakty sú teraz tu.'); go('klient', ['id' => $t]);
+  }
   if ($akcia === 'zmaz_kontakt' && $id) { q('DELETE FROM kontakt WHERE id=? AND organizacia_id=?', [(int)post('kid'), $id]); log_akcia('organizacia', $id, 'kontakt zmazaný'); flash('Kontakt zmazaný.'); go('klient', ['id' => $id]); }
 }
 $g = $g ?: array_fill_keys($F, '') + ['typ' => 'fakulta', 'stat' => 'SK', 'pocet_vystavovatelov' => 1];
@@ -69,7 +86,13 @@ if ($id): card_start('Kontakty');
   if (can('edit')): ?><details style="padding:10px 0"><summary class="btn sm">+ Pridať kontakt</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="kontakt">
 <label class="fl">Meno<input name="meno" required></label><label class="fl">Funkcia<input name="funkcia"></label><label class="fl">E‑maily<input name="emaily"></label><label class="fl">Telefóny<input name="telefony"></label>
 <label class="fl"><span><input type="checkbox" name="suhlas" value="1" style="min-height:auto"> Súhlas s novinkami</span><input type="date" name="suhlas_datum"></label><button class="btn pri">Pridať</button></form></details><?php endif;
-  card_end(); endif; ?>
+  card_end(); endif;
+if ($id && can('edit')): $pocObj = (int)q('SELECT COUNT(*) FROM objednavka WHERE organizacia_id=?', [$id])->fetchColumn();
+  $ine = q("SELECT id, CONCAT(nazov, IF(mesto IS NULL OR mesto='', '', CONCAT(' – ', mesto))) n FROM organizacia WHERE id<>? AND typ<>'stredna_skola' ORDER BY nazov", [$id])->fetchAll(PDO::FETCH_KEY_PAIR);
+  card_start('Zmazať alebo zlúčiť klienta'); ?>
+<form method="post" class="f" style="align-items:flex-end;margin-bottom:12px" onsubmit="return confirm('Zlúčiť tohto klienta do vybraného? Jeho objednávky a kontakty sa presunú a táto karta zmizne.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zluc"><label class="fl" style="flex:3 1 280px">Je to duplikát? Zlúčiť do klienta<select name="ciel"><option value="">– vyberte –</option><?= select_opts($ine, '') ?></select></label><button class="btn">Zlúčiť</button></form>
+<form method="post" onsubmit="return confirm('Naozaj zmazať klienta <?= e(addslashes($g['nazov'])) ?>? Zmažú sa aj jeho kontakty.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz"><button class="btn" style="color:#8A4512" <?= $pocObj ? 'disabled title="Klient má objednávky – dá sa len zlúčiť"' : '' ?>>Zmazať klienta</button> <span class="muted"><?= $pocObj ? "Má $pocObj objednávok – zmazať sa nedá, len zlúčiť." : 'Nemá žiadne objednávky.' ?></span></form>
+<?php card_end(); endif; ?>
 </div><?php if ($id): ?><div class="w2">
 <?php card_start('Objednávky za všetky roky');
 $o = q("SELECT o.*, p.nazov pod, p.rocnik, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma, (SELECT GROUP_CONCAT(nazov SEPARATOR ', ') FROM objednavka_polozka WHERE objednavka_id=o.id) pol FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=? ORDER BY p.datum DESC, o.id DESC", [$id])->fetchAll(); ?>
