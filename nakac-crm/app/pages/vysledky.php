@@ -21,17 +21,25 @@ $sum = ['prijmy' => array_sum(array_column($rows, 'prijmy')), 'naklady' => array
 $vs = fn(int $id) => $id ? q("SELECT v.*, p.mesto, p.projekt_id, p.rocnik, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') vyst,
   (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') m2 FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE v.id=?", [$id])->fetch() : null;
 $pa = (int)($_GET['a'] ?? 0); $pb = (int)($_GET['b'] ?? 0);
+if (!$pa && $pj) $pa = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND (?='' OR rocnik=?) ORDER BY datum IS NULL, ABS(DATEDIFF(datum, CURDATE())) LIMIT 1", [$pj, $r, $r])->fetchColumn();
 if (!$pa) $pa = (int)q("SELECT id FROM podujatie WHERE druh='podujatie' AND mesto IS NOT NULL AND datum >= CURDATE() ORDER BY datum LIMIT 1")->fetchColumn() ?: (int)q("SELECT id FROM podujatie WHERE druh='podujatie' ORDER BY datum DESC LIMIT 1")->fetchColumn();
 $A = $vs($pa);
 if (!$pb && $A) { [$y] = explode('/', $A['rocnik']); $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? AND id<>? ORDER BY datum DESC LIMIT 1", [$A['projekt_id'], $A['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2), $pa])->fetchColumn(); }
+if (!$pb && $A) $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND id<>? AND (datum < ? OR ? IS NULL) ORDER BY datum DESC, id DESC LIMIT 1", [$A['projekt_id'], $pa, $A['datum'] ?? '9999-12-31', $A['datum'] ?? null])->fetchColumn();
 $B = $vs($pb);
 $vsetky = q("SELECT id, CONCAT(nazov, ' (', rocnik, ')') n FROM podujatie ORDER BY datum IS NULL, datum DESC")->fetchAll(PDO::FETCH_KEY_PAIR);
-card_start('Porovnanie podujatí'); ?>
-<form class="f vk-cmp" method="get" style="margin-bottom:12px"><input type="hidden" name="p" value="vysledky"><input type="hidden" name="rocnik" value="<?= e($r) ?>"><input type="hidden" name="projekt" value="<?= $pj ?>"><label class="fl">Staršie<select name="b" onchange="this.form.submit()"><option value="0">–</option><?= select_opts($vsetky, $pb) ?></select></label><label class="fl">Novšie<select name="a" onchange="this.form.submit()"><?= select_opts($vsetky, $pa) ?></select></label></form>
-<?php if ($A): $riad = [['Vystavovatelia', 'vyst', 0], ['Predaná plocha m²', 'm2', 0], ['Príjmy bez DPH', 'prijmy', 1], ['Náklady bez DPH', 'naklady', 1], ['Zisk', 'zisk', 1]]; ?>
-<div class="tw"><table><tr><th></th><th class="r"><?= e($B['nazov'] ?? '–') ?></th><th class="r"><?= e($A['nazov']) ?></th><th class="r">Rozdiel</th></tr>
-<?php foreach ($riad as [$t, $k, $m]): $a = (float)$A[$k]; $b = $B ? (float)$B[$k] : null; $d = $b === null ? null : $a - $b; ?><tr><td><?= $t ?></td><td class="r"><?= $b === null ? '–' : ($m ? eur($b) : (int)round($b)) ?></td><td class="r" style="font-weight:600"><?= $m ? eur($a) : (int)round($a) ?></td><td class="r" style="color:<?= $d === null ? 'inherit' : ($d >= 0 ? '#22663E' : '#8A4512') ?>"><?= $d === null ? '–' : ($d >= 0 ? '+' : '−') . ($m ? eur(abs($d)) : (int)round(abs($d))) ?></td></tr><?php endforeach; ?>
-<tr><td>Príjem na vystavovateľa</td><td class="r"><?= $B && $B['vyst'] ? eur($B['prijmy'] / $B['vyst']) : '–' ?></td><td class="r" style="font-weight:600"><?= $A['vyst'] ? eur($A['prijmy'] / $A['vyst']) : '–' ?></td><td></td></tr></table></div>
+card_start('Porovnanie podujatí', ''); ?>
+<form method="get" class="cmp-f"><input type="hidden" name="p" value="vysledky"><input type="hidden" name="rocnik" value="<?= e($r) ?>"><input type="hidden" name="projekt" value="<?= $pj ?>">
+<select name="b" onchange="this.form.submit()"><option value="0">– vyberte –</option><?= select_opts($vsetky, $pb) ?></select><span class="cmp-ar">→</span><select name="a" onchange="this.form.submit()"><?= select_opts($vsetky, $pa) ?></select></form>
+<?php if ($A): $riad = [['Vystavovatelia', 'vyst', 0], ['Plocha m²', 'm2', 0], ['Príjmy', 'prijmy', 1], ['Náklady', 'naklady', 1], ['Zisk', 'zisk', 1], ['Príjem / vystavovateľ', 'pv', 1]];
+$A['pv'] = $A['vyst'] ? $A['prijmy'] / $A['vyst'] : 0; if ($B) $B['pv'] = $B['vyst'] ? $B['prijmy'] / $B['vyst'] : 0;
+$casA = (int)$A['projekt_id'] === (int)q("SELECT id FROM projekt WHERE skratka='KPS'")->fetchColumn(); if ($casA) $riad[0][0] = 'Inzerenti';
+if ((float)$A['m2'] == 0 && (!$B || (float)$B['m2'] == 0)) unset($riad[1]);
+$fm = fn($v, $m) => $m ? number_format($v, 0, ',', ' ') . ' €' : number_format($v, 0, ',', ' '); ?>
+<div class="cmp" style="grid-template-columns:repeat(<?= count($riad) ?>,minmax(0,1fr))">
+<?php foreach ($riad as [$t, $k, $m]): $a = (float)$A[$k]; $b = $B ? (float)$B[$k] : null; $d = $b === null ? null : $a - $b; $up = $k === 'naklady' ? $d < 0 : $d > 0; ?>
+<div class="cmp-t"><div class="l"><?= $t ?></div><div class="v"><?= $fm($a, $m) ?></div><div class="s"><?php if ($b !== null): ?><span class="muted">z <?= $fm($b, $m) ?></span> <?php if (abs($d) >= 0.5): ?><b style="color:<?= $up ? '#22663E' : '#9A5B00' ?>"><?= $d > 0 ? '▲ +' : '▼ −' ?><?= $fm(abs($d), $m) ?></b><?php else: ?><span class="muted">bez zmeny</span><?php endif; endif; ?></div></div>
+<?php endforeach; ?></div>
 <?php if ($B):
 $ob = fn($pid) => q("SELECT g.id, g.nazov, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) suma, SUM(op.velkost_m2) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=? AND o.stav<>'zrusena' GROUP BY g.id, g.nazov", [$pid])->fetchAll(PDO::FETCH_UNIQUE);
 $va = $ob($A['id']); $vb = $ob($B['id']); $vsetciK = $va + $vb;
