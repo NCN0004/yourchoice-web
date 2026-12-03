@@ -33,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'polozka' && $id) { pridaj_dalsiu($id); flash('Položka pridaná.'); }
   if ($a === 'zmaz_polozku' && $id) { q('DELETE FROM objednavka_polozka WHERE id=? AND objednavka_id=?', [(int)post('pid'), $id]); log_akcia('objednavka', $id, 'položka zmazaná'); }
   if ($a === 'stav' && $id && isset(STAVY[post('stav')])) { q('UPDATE objednavka SET stav=? WHERE id=?', [post('stav'), $id]); log_akcia('objednavka', $id, 'zmena stavu', STAVY[$o['stav']] . ' → ' . STAVY[post('stav')]); flash('Stav zmenený.'); }
+  if ($a === 'presun' && $id && ($n = (int)post('organizacia_id')) && $n !== (int)$o['organizacia_id']) {
+    $nn = (string)q('SELECT nazov FROM organizacia WHERE id=?', [$n])->fetchColumn();
+    if ($nn !== '') { q('UPDATE objednavka SET organizacia_id=?, kontakt_id=NULL WHERE id=?', [$n, $id]); log_akcia('objednavka', $id, 'presunutá k inému klientovi', $o['org'] . ' → ' . $nn); flash('Objednávka presunutá ku klientovi „' . $nn . '“.'); }
+  }
   if ($a === 'udaje' && $id) { q('UPDATE objednavka SET stanok=?, poznamka=?, kontakt_id=? WHERE id=?', [post('stanok') ?: null, post('poznamka') ?: null, (int)post('kontakt_id') ?: null, $id]); log_akcia('objednavka', $id, 'úprava údajov'); flash('Uložené.'); }
   go('objednavka', ['id' => $id]);
 }
@@ -120,7 +124,9 @@ else: ?><p class="muted" style="margin:0;font-size:13px">Zatiaľ bez faktúry.<?
 <section class="card"><div class="ch"><h2>Údaje objednávky</h2></div><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="udaje">
 <label class="fl w">Kontaktná osoba<select name="kontakt_id"<?= can('edit') ? '' : ' disabled' ?>><option value=""><?= $kont ? '– hlavný kontakt klienta –' : '– klient nemá kontakty –' ?></option><?= select_opts($kont, $o['kontakt_id']) ?></select></label>
 <label class="fl w">Číslo stánku<input name="stanok" value="<?= e($o['stanok']) ?>" placeholder="napr. B4"></label>
-<label class="fl w">Poznámka<textarea name="poznamka" placeholder="napr. chcú stánok pri vchode"><?= e($o['poznamka']) ?></textarea></label><?php if (can('edit')): ?><button class="btn pri sm">Uložiť</button><?php endif; ?></form></section>
+<label class="fl w">Poznámka<textarea name="poznamka" placeholder="napr. chcú stánok pri vchode"><?= e($o['poznamka']) ?></textarea></label><?php if (can('edit')): ?><button class="btn pri sm">Uložiť</button><?php endif; ?></form>
+<?php if (can('edit')): $vsetkyOrg = q("SELECT id,nazov FROM organizacia WHERE typ<>'stredna_skola' ORDER BY nazov")->fetchAll(PDO::FETCH_KEY_PAIR); ?><details style="margin-top:10px;border-top:1px solid #EEF1F5;padding-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Objednávka patrí inému klientovi?</summary>
+<form method="post" class="f" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="akcia" value="presun"><label class="fl w">Presunúť ku klientovi<select name="organizacia_id" required><option value="">– vyberte –</option><?= select_opts($vsetkyOrg, '') ?></select></label><button class="btn sm" onclick="return confirm('Presunúť objednávku k vybranému klientovi?')">Presunúť</button></form></details><?php endif; ?></section>
 <section class="card"><div class="ch"><h2>História</h2></div>
 <?php foreach ($hist as $a) echo '<div class="ob-h"><i></i><span>' . e($a['akcia']) . ($a['detail'] ? ' – ' . e($a['detail']) : '') . '<small>' . e($a['meno'] ?: 'systém') . ' · ' . date('j. n. Y H:i', strtotime($a['cas'])) . '</small></span></div>'; ?>
 <div class="ob-h"><i></i><span>Objednávka vytvorená<small><?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'z webu nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?> · <?= datum($o['vytvorene']) ?></small></span></div></section>

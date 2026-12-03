@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (post('akcia') === 'nie' && $a && $b) { $ign[] = min($a, $b) . '-' . max($a, $b); nast_uloz('dup_ignorovat', json_encode(array_values(array_unique($ign)))); flash('Dobre, túto dvojicu už nebudem navrhovať.'); }
   go('duplikaty');
 }
-$org = q("SELECT g.id, g.nazov, g.typ, g.ico, g.mesto, (SELECT COUNT(*) FROM objednavka WHERE organizacia_id=g.id) obj,
+$org = q("SELECT g.id, g.nazov, g.typ, g.ico, g.mesto, g.nadradena_id, (SELECT COUNT(*) FROM objednavka WHERE organizacia_id=g.id) obj,
   (SELECT GROUP_CONCAT(DISTINCT p.rocnik ORDER BY p.rocnik SEPARATOR ', ') FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=g.id) roky
   FROM organizacia g WHERE g.typ<>'stredna_skola'")->fetchAll();
 $skr = ['uk' => 'univerzita komenskeho v bratislave', 'ukba' => 'univerzita komenskeho v bratislave', 'stu' => 'slovenska technicka univerzita v bratislave', 'ukf' => 'univerzita konstantina filozofa v nitre',
@@ -23,6 +23,7 @@ $par = [];
 $n = count($org);
 for ($i = 0; $i < $n; $i++) for ($j = $i + 1; $j < $n; $j++) {
   $x = $org[$i]; $y = $org[$j]; $kx = $K[$x['id']]; $ky = $K[$y['id']]; $dovod = null;
+  if ($x['nadradena_id'] == $y['id'] || $y['nadradena_id'] == $x['id'] || ($x['typ'] === 'fakulta') !== ($y['typ'] === 'fakulta')) continue; // fakulta a jej univerzita / fakulta a iný typ
   $ix = preg_replace('~\D~', '', (string)$x['ico']); $iy = preg_replace('~\D~', '', (string)$y['ico']);
   if ($ix !== '' && ltrim($ix, '0') === ltrim($iy, '0') && !$fak($kx) && !$fak($ky)) $dovod = 'rovnaké IČO';
   elseif ($kx === '' || $ky === '') continue;
