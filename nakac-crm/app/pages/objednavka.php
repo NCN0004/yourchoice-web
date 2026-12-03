@@ -33,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'polozka' && $id) { pridaj_dalsiu($id); flash('Položka pridaná.'); }
   if ($a === 'zmaz_polozku' && $id) { q('DELETE FROM objednavka_polozka WHERE id=? AND objednavka_id=?', [(int)post('pid'), $id]); log_akcia('objednavka', $id, 'položka zmazaná'); }
   if ($a === 'stav' && $id && isset(STAVY[post('stav')])) { q('UPDATE objednavka SET stav=? WHERE id=?', [post('stav'), $id]); log_akcia('objednavka', $id, 'zmena stavu', STAVY[$o['stav']] . ' → ' . STAVY[post('stav')]); flash('Stav zmenený.'); }
+  if ($a === 'zmaz_obj' && $id && can('admin')) {
+    q('DELETE FROM faktura WHERE objednavka_id=?', [$id]); q('DELETE FROM objednavka_polozka WHERE objednavka_id=?', [$id]); q('UPDATE uloha SET objednavka_id=NULL WHERE objednavka_id=?', [$id]);
+    q('DELETE FROM objednavka WHERE id=?', [$id]); log_akcia('objednavka', $id, 'objednávka zmazaná', $o['cislo'] . ' · ' . $o['org'] . ' · ' . $o['pod']); flash('Objednávka ' . $o['cislo'] . ' zmazaná.'); go('objednavky');
+  }
   if ($a === 'presun' && $id && ($n = (int)post('organizacia_id')) && $n !== (int)$o['organizacia_id']) {
     $nn = (string)q('SELECT nazov FROM organizacia WHERE id=?', [$n])->fetchColumn();
     if ($nn !== '') { q('UPDATE objednavka SET organizacia_id=?, kontakt_id=NULL WHERE id=?', [$n, $id]); log_akcia('objednavka', $id, 'presunutá k inému klientovi', $o['org'] . ' → ' . $nn); flash('Objednávka presunutá ku klientovi „' . $nn . '“.'); }
@@ -91,7 +95,7 @@ $kroky = ['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakt
 <form method="post" class="ob-st<?= $done ? ' done' : '' ?><?= $now ? ' now' : '' ?>"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="<?= $sk ?>"><button <?= can('edit') && !$now ? '' : 'disabled' ?> title="<?= $now ? 'Aktuálny stav' : 'Zmeniť stav na ' . $st ?>"><span class="ob-n"><?= $done ? '✓' : $n ?></span><?= $st ?></button></form>
 <?php if ($n < 4): ?><span class="ob-line<?= $done ? ' done' : '' ?>"></span><?php endif; endforeach; ?>
 <span class="ob-meta"><?php if ($o['stav'] === 'zrusena'): ?><?= chip('zrusena') ?> <?php endif; ?>vytvorená <?= datum($o['vytvorene']) ?> · zdroj: <?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'web nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?>
-<?php if (can('edit') && $o['stav'] !== 'zrusena'): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Zrušiť objednávku?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="zrusena"><button class="ob-link">zrušiť objednávku</button></form><?php endif; ?></span>
+<?php if (can('edit') && $o['stav'] !== 'zrusena'): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Zrušiť objednávku?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="zrusena"><button class="ob-link">zrušiť objednávku</button></form><?php endif; ?><?php if (can('admin')): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Natrvalo zmazať objednávku aj s položkami a faktúrami? Nedá sa to vrátiť.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_obj"><button class="ob-link">zmazať</button></form><?php endif; ?></span>
 </div>
 
 <div class="ob-top">
