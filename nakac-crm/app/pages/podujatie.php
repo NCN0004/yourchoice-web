@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $kid = null;
     if (post('kontakt')) { $kid = (int)q('SELECT id FROM kontakt WHERE organizacia_id=? AND meno=? LIMIT 1', [$oid, post('kontakt')])->fetchColumn() ?: null;
       if (!$kid) { q('INSERT INTO kontakt (organizacia_id,meno,funkcia) VALUES (?,?,?)', [$oid, post('kontakt'), post('funkcia') ?: null]); $kid = (int)db()->lastInsertId(); } }
-    foreach (['email' => post('email'), 'telefon' => post('telefon')] as $dr => $hv) if ($hv && !q('SELECT 1 FROM kontakt_udaj WHERE organizacia_id=? AND druh=? AND hodnota=?', [$oid, $dr, $hv])->fetchColumn())
+    foreach (['email' => post('email'), 'telefon' => post('telefon') ? tel_norm(post('telefon')) : ''] as $dr => $hv) if ($hv && !q('SELECT 1 FROM kontakt_udaj WHERE organizacia_id=? AND druh=? AND hodnota=?', [$oid, $dr, $hv])->fetchColumn())
       q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$oid, $kid, $dr, $hv]);
     $st = isset(STAVY[post('stav')]) ? post('stav') : 'potvrdena';
     q('INSERT INTO objednavka (cislo,organizacia_id,kontakt_id,podujatie_id,stav,zdroj,stanok,poznamka,vytvoril_id) VALUES (?,?,?,?,?,?,?,?,?)', [nove_cislo(), $oid, $kid, $id, $st, 'rucne', post('stanok') ?: null, post('poznamka') ?: null, user()['id']]);

@@ -29,7 +29,7 @@ function find_org(string $nazov, ?string $ico, ?string $mesto, ?string $typ = nu
   return $id ? (int)$id : null;
 }
 function add_udaje(int $org, ?int $kid, ?string $em, ?string $tel): void {
-  foreach (['email' => split_vals($em, true), 'telefon' => split_vals($tel, false)] as $druh => $vals) foreach ($vals as $v)
+  foreach (['email' => split_vals($em, true), 'telefon' => array_map('tel_norm', split_vals($tel, false))] as $druh => $vals) foreach ($vals as $v)
     if (!q('SELECT 1 FROM kontakt_udaj WHERE organizacia_id=? AND druh=? AND hodnota=?', [$org, $druh, $v])->fetchColumn()) q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$org, $kid, $druh, $v]);
 }
 function add_kontakt(int $org, ?string $meno, ?string $fun = null, bool $suhlas = false): ?int {

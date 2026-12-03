@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else { q('INSERT INTO kontakt (meno,funkcia,suhlas_novinky,suhlas_datum,organizacia_id) VALUES (?,?,?,?,?)', [...$d, $id]); $kid = (int)db()->lastInsertId(); }
     q('DELETE FROM kontakt_udaj WHERE kontakt_id=?', [$kid]);
     foreach (['email' => post('emaily'), 'telefon' => post('telefony')] as $druh => $txt)
-      foreach (preg_split('~[,;\n]+~', $txt) as $x) if (trim($x) !== '') q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$id, $kid, $druh, trim($x)]);
+      foreach (preg_split('~[,;\n]+~', $txt) as $x) if (trim($x) !== '') q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$id, $kid, $druh, $druh === 'telefon' ? tel_norm($x) : trim($x)]);
     log_akcia('organizacia', $id, 'kontakt uložený', post('meno')); flash('Kontakt uložený.'); go('klient', ['id' => $id]);
   }
   if ($akcia === 'zmaz' && $id) {

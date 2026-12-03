@@ -385,3 +385,38 @@ function nazov_kluc(string $s): string {
   $s = preg_replace('~\b(s\.?\s?r\.?\s?o\.?|spol\.?|a\.?\s?s\.?|n\.?\s?o\.?|o\.?\s?z\.?|k\.?\s?s\.?|ok|se|gmbh|ltd|inc|slovakia|slovensko|sk|v\.?\s?o\.?\s?s\.?|z\.?\s?s\.?)\b~u', ' ', $s);
   $s = preg_replace('~[^a-z0-9 ]+~', ' ', $s); return trim(preg_replace('~\s+~', ' ', $s));
 }
+
+// ---------- Jednotný formát telefónov: 00421 / 00420 / 00xx ----------
+function tel_cz_hint(string $txt): bool {
+  return (bool)preg_match('~[ěřůĚŘŮ]|\b(Praha|Praze|Brno|Ostrava|Olomouc|Zlín|Opava|Plzeň|Pardubice|Liberec|Hradec|Jihlava|Karviná|Kladno|Třinec)\b|Česk|ČR\b|\bCZ\b~u', $txt);
+}
+function tel_jeden(string $s, bool $cz): array {
+  // vráti [nová hodnota, stav]: stav = ok | odhad | nedá
+  $s0 = $s; $s = preg_replace('~^[\s:(]+~u', '', $s); $s = preg_replace('~^\+(\d{3})\)~', '+$1', $s);
+  if (!preg_match('~^\s*(\+?[\d][\d\s\-/().]*\d)(.*)$~u', $s, $m)) return [$s0, 'nedá'];
+  $num = $m[1]; $rest = trim($m[2]); $plus = str_starts_with(ltrim($num), '+');
+  $d = preg_replace('~\D~', '', $num);
+  $cc = null; $nat = null; $st = 'ok';
+  if ($plus || str_starts_with($d, '00')) {
+    $x = $plus ? $d : substr($d, 2);
+    if (str_starts_with($x, '421')) { $cc = '421'; $nat = ltrim(substr($x, 3), '0'); }
+    elseif (str_starts_with($x, '420')) { $cc = '420'; $nat = substr($x, 3); }
+    elseif (strlen($x) >= 8 && strlen($x) <= 15) { $g = trim(chunk_split($x, 3, ' ')); return ['00' . $g . ($rest !== '' ? ' – ' . ltrim($rest, " -–,:") : ''), 'ok']; }
+  } elseif (preg_match('~^0?(421|420)(\d{9,10})$~', $d, $mm)) { $cc = $mm[1]; $nat = ltrim($mm[2], '0'); }
+  elseif (strlen($d) === 10 && $d[0] === '0') { $cc = '421'; $nat = substr($d, 1); }
+  elseif (strlen($d) === 9) {
+    $nat = $d; $f = $d[0];
+    if ($f === '9' || $f === '8') $cc = $cz ? '420' : '421';
+    elseif ($f === '6' || $f === '7') $cc = '420';
+    else { $cc = $cz ? '420' : '421'; $st = 'odhad'; }
+  }
+  if (!$cc || strlen((string)$nat) !== 9) return [$s0, 'nedá'];
+  if ($cc === '421' && $nat[0] === '2') $g = substr($nat, 0, 1) . ' ' . substr($nat, 1, 4) . ' ' . substr($nat, 5);
+  elseif ($cc === '421' && $nat[0] !== '9') $g = substr($nat, 0, 2) . ' ' . substr($nat, 2, 3) . ' ' . substr($nat, 5);
+  else $g = substr($nat, 0, 3) . ' ' . substr($nat, 3, 3) . ' ' . substr($nat, 6, 3);
+  $out = '00' . $cc . ' ' . $g;
+  $rest = trim(ltrim($rest, " -–,:"));
+  if ($rest !== '') { if (preg_match('~\d{6}~', preg_replace('~\D~', '', $rest))) $st = 'nedá'; else $out .= ' – ' . $rest; }
+  return [$st === 'nedá' ? $s0 : $out, $st];
+}
+function tel_norm(string $s, bool $cz = false): string { return tel_jeden(trim($s), $cz)[0]; }
