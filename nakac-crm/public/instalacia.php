@@ -33,8 +33,8 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php if ($msg): ?><div class="<?= $ok ? 'flash' : 'err' ?>"><?= h($msg) ?></div><?php endif; ?>
 <?php if ($ok): ?><a class="btn pri" href="/">Prejsť na prihlásenie</a><?php else: ?>
 <form method="post" class="f"><p class="muted" style="flex-basis:100%;margin:0">Databáza (z Webglobe)</p>
-<label class="fl">Server<input name="host" value="<?= h($_POST['host'] ?? 'db.dw003.nameserver.sk') ?>" required></label><label class="fl">Názov databázy<input name="name" value="<?= h($_POST['name'] ?? 'nakac_crm') ?>" required></label>
-<label class="fl">Používateľ databázy<input name="user" value="<?= h($_POST['user'] ?? 'nakac_crm') ?>" required></label><label class="fl">Heslo k databáze<input type="password" name="pass" required autocomplete="off"></label>
+<label class="fl">Server<input name="host" value="<?= h($_POST['host'] ?? 'db.dw003.nameserver.sk') ?>" required></label><label class="fl">Názov databázy<input name="name" value="<?= h($_POST['name'] ?? 'nakac_sk1') ?>" required></label>
+<label class="fl">Používateľ databázy<input name="user" value="<?= h($_POST['user'] ?? 'nakac_sk1') ?>" required></label><label class="fl">Heslo k databáze<input type="password" name="pass" required autocomplete="off"></label>
 <p class="muted" style="flex-basis:100%;margin:8px 0 0">Váš účet v CRM (administrátor)</p>
 <label class="fl">Meno<input name="meno" value="<?= h($_POST['meno'] ?? 'Igor Holéczy') ?>" required></label><label class="fl">E‑mail<input type="email" name="email" value="<?= h($_POST['email'] ?? 'igor@nakac.sk') ?>" required></label>
 <label class="fl w">Heslo do CRM (min. 10 znakov, iné ako k databáze)<input type="password" name="heslo" minlength="10" required autocomplete="new-password"></label>

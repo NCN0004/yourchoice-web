@@ -6,7 +6,8 @@ $TYPY = [
   'skoly' => ['Stredné školy', ['kraj' => 'Kraj*', 'mesto' => 'Mesto*', 'nazov' => 'Názov školy*', 'kontakt' => 'Kontaktná osoba', 'email' => 'E‑mail(y)', 'telefon' => 'Telefón(y)']],
   'ucasti' => ['Účasť škôl na Kam na vysokú', ['nazov' => 'Názov školy*', 'mesto' => 'Mesto', 'zastavka' => 'Zastávka*', 'rocnik' => 'Ročník', 'datum' => 'Dátum', 'ucast' => 'Účasť* (organizovane / iba študenti / neboli)', 'pocet' => 'Počet']],
   'cennik' => ['Cenník', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'nazov' => 'Položka*', 'jednotka' => 'Jednotka (m² = cena za 1 m² stánku)', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %']],
-  'objednavky' => ['História objednávok', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'podujatie' => 'Podujatie*', 'datum' => 'Dátum podujatia', 'klient' => 'Klient*', 'ico' => 'IČO', 'kontakt' => 'Kontaktná osoba', 'email' => 'E‑mail', 'polozka' => 'Položka*', 'velkost' => 'Veľkosť stánku m²', 'mnozstvo' => 'Množstvo', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %', 'vystavovatelia' => 'Počet vystavovateľov', 'stanok' => 'Stánok', 'stav' => 'Stav']],
+  'objednavky' => ['Objednávky (aj história)', ['projekt' => 'Projekt*', 'rocnik' => 'Ročník*', 'podujatie' => 'Podujatie*', 'datum' => 'Dátum podujatia', 'mesto' => 'Mesto podujatia', 'kraj' => 'Kraj podujatia', 'druh' => 'Druh (podujatie / číslo časopisu)', 'klient' => 'Klient*', 'typ' => 'Typ klienta', 'ico' => 'IČO', 'dic' => 'DIČ', 'ic_dph' => 'IČ DPH', 'ulica' => 'Adresa', 'kontakt' => 'Kontaktná osoba', 'email' => 'E‑mail', 'telefon' => 'Telefón', 'datum_obj' => 'Dátum objednávky', 'polozka' => 'Položka*', 'velkost' => 'Veľkosť stánku m²', 'mnozstvo' => 'Množstvo', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %', 'vystavovatelia' => 'Počet vystavovateľov', 'stanok' => 'Stánok', 'stav' => 'Stav', 'faktura' => 'Faktúra č.', 'zaplatene_dna' => 'Zaplatené dňa', 'poznamka' => 'Poznámka']],
+  'naklady' => ['Náklady podujatí a čísel časopisu', ['podujatie' => 'Podujatie / číslo*', 'rocnik' => 'Ročník', 'polozka' => 'Položka*', 'kategoria' => 'Kategória', 'cena' => 'Cena bez DPH*', 'dph' => 'DPH %', 'dodavatel' => 'Dodávateľ', 'doklad' => 'Doklad', 'zaplatene' => 'Zaplatené (áno/nie)']],
 ];
 $SYN = ['nazov' => ['nazov', 'polozka', 'sluzba', 'nazov skoly', 'nazov strednej skoly', 'skola', 'organizacia', 'firma', 'nazov organizacie', 'vystavovatel'], 'typ' => ['typ'], 'nadradena' => ['patri pod', 'univerzita', 'nadradena'],
   'ico' => ['ico'], 'dic' => ['dic'], 'ic_dph' => ['ic dph', 'icdph'], 'ulica' => ['ulica', 'adresa'], 'psc' => ['psc'], 'mesto' => ['mesto', 'obec'], 'web' => ['web', 'www'], 'kraj' => ['kraj'],
@@ -14,7 +15,7 @@ $SYN = ['nazov' => ['nazov', 'polozka', 'sluzba', 'nazov skoly', 'nazov strednej
   'email' => ['email', 'e-mail', 'emaily', 'e-maily', 'mail'], 'telefon' => ['telefon', 'telefony', 'tel', 'mobil'], 'suhlas' => ['suhlas', 'suhlas s novinkami', 'gdpr'],
   'zastavka' => ['zastavka', 'podujatie', 'mesto zastavky'], 'rocnik' => ['rocnik', 'rok'], 'datum' => ['datum', 'datum podujatia'], 'ucast' => ['ucast', 'typ ucasti'], 'pocet' => ['pocet', 'pocet studentov', 'pocet tried'],
   'projekt' => ['projekt'], 'jednotka' => ['jednotka', 'mj'], 'cena' => ['cena bez dph', 'cena', 'suma bez dph', 'jednotkova cena'], 'dph' => ['dph', 'dph %', 'sadzba dph'],
-  'podujatie' => ['podujatie', 'zastavka', 'cislo casopisu'], 'klient' => ['klient', 'organizacia', 'vystavovatel', 'firma', 'nazov'], 'polozka' => ['polozka', 'sluzba'], 'mnozstvo' => ['mnozstvo', 'pocet ks', 'ks'], 'stanok' => ['stanok', 'cislo stanku'], 'velkost' => ['velkost', 'velkost stanku', 'm2', 'plocha', 'velkost m2', 'velkost stanku m2'], 'stav' => ['stav']];
+  'podujatie' => ['podujatie', 'zastavka', 'cislo casopisu'], 'klient' => ['klient', 'organizacia', 'vystavovatel', 'firma', 'nazov'], 'polozka' => ['polozka', 'sluzba'], 'mnozstvo' => ['mnozstvo', 'pocet ks', 'ks'], 'stanok' => ['stanok', 'cislo stanku'], 'druh' => ['druh'], 'dic' => ['dic'], 'ic_dph' => ['ic dph', 'icdph'], 'telefon' => ['telefon', 'telefony', 'tel', 'mobil'], 'datum_obj' => ['datum objednavky'], 'faktura' => ['faktura', 'faktura c', 'cislo faktury'], 'zaplatene_dna' => ['zaplatene dna', 'datum uhrady', 'datum platby'], 'poznamka' => ['poznamka'], 'kategoria' => ['kategoria'], 'dodavatel' => ['dodavatel'], 'doklad' => ['doklad'], 'zaplatene' => ['zaplatene'], 'velkost' => ['velkost', 'velkost stanku', 'm2', 'plocha', 'velkost m2', 'velkost stanku m2'], 'stav' => ['stav']];
 function norm(string $s): string { $s = mb_strtolower(trim($s)); $s = strtr($s, ['á' => 'a', 'ä' => 'a', 'č' => 'c', 'ď' => 'd', 'é' => 'e', 'ě' => 'e', 'í' => 'i', 'ĺ' => 'l', 'ľ' => 'l', 'ň' => 'n', 'ó' => 'o', 'ô' => 'o', 'ŕ' => 'r', 'ř' => 'r', 'š' => 's', 'ť' => 't', 'ú' => 'u', 'ů' => 'u', 'ý' => 'y', 'ž' => 'z', '‑' => '-']); return trim(preg_replace('~[^a-z0-9%@.-]+~', ' ', $s)); }
 function read_csv(string $f): array {
   $t = file_get_contents($f); $t = preg_replace('~^\xEF\xBB\xBF~', '', $t); if (!mb_check_encoding($t, 'UTF-8')) $t = mb_convert_encoding($t, 'UTF-8', 'Windows-1250');
@@ -56,12 +57,13 @@ if ($imp && is_file("$tmpdir/{$imp['tok']}.csv")) {
   $preview = ['head' => $head, 'rows' => array_slice($rows, 0, 8), 'count' => count($rows)];
   $run = post('beh');
   if ($run === 'skuska' || $run === 'ostry') {
-    $g = fn(array $r, string $k) => ($map[$k] ?? null) !== null ? trim((string)($r[$map[$k]] ?? '')) : '';
+    $LIM = ['ico' => 20, 'dic' => 20, 'ic_dph' => 20, 'psc' => 10, 'telefon' => 190, 'email' => 190, 'stanok' => 40, 'faktura' => 40, 'mesto' => 120, 'kontakt' => 190, 'funkcia' => 190];
+    $g = function (array $r, string $k) use ($map, $LIM) { $v = ($map[$k] ?? null) !== null ? trim((string)($r[$map[$k]] ?? '')) : ''; return isset($LIM[$k]) ? mb_substr($v, 0, $LIM[$k]) : $v; };
     $kraje = []; foreach (q('SELECT id,nazov FROM kraj')->fetchAll() as $k) $kraje[norm($k['nazov'])] = (int)$k['id'];
     $stats = ['nove' => 0, 'existujuce' => 0, 'riadky' => 0, 'preskocene' => 0, 'objednavky' => 0];
     db()->beginTransaction();
     try {
-      $orders = [];
+      $orders = []; $fakt = [];
       foreach ($rows as $n => $r) {
         $stats['riadky']++; $line = $n + 2;
         if ($typ === 'klienti' || $typ === 'skoly') {
@@ -97,18 +99,43 @@ if ($imp && is_file("$tmpdir/{$imp['tok']}.csv")) {
           $pj = projekt_id($g($r, 'projekt')); $kl = $g($r, 'klient');
           if (!$pj || $kl === '' || $g($r, 'podujatie') === '') { $stats['preskocene']++; $errors[] = "riadok $line: chýba projekt, podujatie alebo klient"; continue; }
           $org = find_org($kl, $g($r, 'ico') ?: null, null);
-          if (!$org) { $t = preg_match('~fakult~', norm($kl)) ? 'fakulta' : (preg_match('~univerzit|vysoka skola~', norm($kl)) ? 'vysoka_skola' : 'firma'); q('INSERT INTO organizacia (nazov,typ,ico) VALUES (?,?,?)', [$kl, $t, $g($r, 'ico') ?: null]); $org = (int)db()->lastInsertId(); $stats['nove']++; } else $stats['existujuce']++;
-          $kid = add_kontakt($org, $g($r, 'kontakt') ?: null); add_udaje($org, $kid, $g($r, 'email'), null);
+          if (!$org) {
+            $t = $g($r, 'typ'); if (!isset(TYPY_ORG[$t])) { $t = preg_match('~fakult~', norm($kl)) ? 'fakulta' : (preg_match('~univerzit|vysoka skola|akademia~', norm($kl)) ? 'vysoka_skola' : 'firma'); }
+            q('INSERT INTO organizacia (nazov,typ,ico,dic,ic_dph,ulica) VALUES (?,?,?,?,?,?)', [$kl, $t, $g($r, 'ico') ?: null, $g($r, 'dic') ?: null, $g($r, 'ic_dph') ?: null, $g($r, 'ulica') ?: null]);
+            $org = (int)db()->lastInsertId(); $stats['nove']++;
+          } else {
+            $stats['existujuce']++;
+            q('UPDATE organizacia SET ico=COALESCE(ico,?), dic=COALESCE(dic,?), ic_dph=COALESCE(ic_dph,?), ulica=COALESCE(ulica,?) WHERE id=?', [$g($r, 'ico') ?: null, $g($r, 'dic') ?: null, $g($r, 'ic_dph') ?: null, $g($r, 'ulica') ?: null, $org]);
+          }
+          $kid = add_kontakt($org, $g($r, 'kontakt') ?: null); add_udaje($org, $kid, $g($r, 'email'), $g($r, 'telefon'));
           $pid = podujatie_id($pj, $g($r, 'podujatie'), $g($r, 'rocnik') ?: null, $g($r, 'datum') ?: null);
+          if ($g($r, 'mesto') || $g($r, 'kraj') || $g($r, 'druh')) {
+            $kr = null; $kn = norm($g($r, 'kraj')); foreach ($kraje as $kk => $kid2) if ($kn && str_starts_with($kk, mb_substr($kn, 0, 5))) $kr = $kid2;
+            q('UPDATE podujatie SET mesto=COALESCE(mesto,?), kraj_id=COALESCE(kraj_id,?), druh=IF(?="cislo_casopisu","cislo_casopisu",druh) WHERE id=?', [$g($r, 'mesto') ?: null, $kr, $g($r, 'druh'), $pid]);
+          }
           $key = "$pid-$org";
           if (!isset($orders[$key])) {
-            $st = norm($g($r, 'stav')); $stav = 'zaplatena'; foreach (STAVY as $sk => $sl) if ($st !== '' && str_starts_with(norm($sl), mb_substr($st, 0, 4))) $stav = $sk;
-            $y = date('y'); $c = 'H-' . $pid . '-' . $org;
-            q('INSERT INTO objednavka (cislo,organizacia_id,kontakt_id,podujatie_id,stav,zdroj,stanok) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', [$c, $org, $kid, $pid, $stav, 'import', $g($r, 'stanok') ?: null]);
+            $st = norm($g($r, 'stav')); $stav = 'zaplatena';
+            if (isset(STAVY[$g($r, 'stav')])) $stav = $g($r, 'stav'); else foreach (STAVY as $sk => $sl) if ($st !== '' && str_starts_with(norm($sl), mb_substr($st, 0, 4))) $stav = $sk;
+            $c = 'H-' . $pid . '-' . $org; $vyt = datum_in($g($r, 'datum_obj')) ?: (datum_in($g($r, 'datum')) ?: date('Y-m-d'));
+            q('INSERT INTO objednavka (cislo,organizacia_id,kontakt_id,podujatie_id,stav,zdroj,stanok,poznamka,vytvorene) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', [$c, $org, $kid, $pid, $stav, 'import', $g($r, 'stanok') ?: null, $g($r, 'poznamka') ?: null, $vyt . ' 12:00:00']);
             $orders[$key] = (int)db()->lastInsertId(); $stats['objednavky']++;
+            if ($g($r, 'faktura') !== '' || $g($r, 'zaplatene_dna') !== '') $fakt[$orders[$key]] = [$g($r, 'faktura'), datum_in($g($r, 'zaplatene_dna')), $stav];
           }
           if ($g($r, 'polozka') !== '') q('INSERT INTO objednavka_polozka (objednavka_id,nazov,mnozstvo,velkost_m2,cena_bez_dph,sadzba_dph,pocet_vystavovatelov) VALUES (?,?,?,?,?,?,?)', [$orders[$key], $g($r, 'polozka'), num($g($r, 'mnozstvo') ?: '1') ?: 1, $g($r, 'velkost') === '' ? null : num($g($r, 'velkost')), num($g($r, 'cena')), $g($r, 'dph') === '' ? 23 : num($g($r, 'dph')), $g($r, 'vystavovatelia') === '' ? null : (int)$g($r, 'vystavovatelia')]);
         }
+        if ($typ === 'naklady') {
+          $pod = q('SELECT id FROM podujatie WHERE LOWER(nazov)=LOWER(?) AND (?="" OR rocnik=?) ORDER BY id LIMIT 1', [$g($r, 'podujatie'), $g($r, 'rocnik'), $g($r, 'rocnik')])->fetchColumn();
+          if (!$pod || $g($r, 'polozka') === '') { $stats['preskocene']++; $errors[] = "riadok $line: podujatie „" . $g($r, 'podujatie') . '“ neexistuje (najprv importujte objednávky) alebo chýba položka'; continue; }
+          $k = norm($g($r, 'kategoria')); $kat = 'ine'; foreach (KAT_NAZOV as $kk => $kl2) if ($k !== '' && (norm($kl2) === $k || $kk === $k)) $kat = $kk;
+          q('INSERT INTO naklad (podujatie_id,polozka,kategoria,cena_bez_dph,sadzba_dph,dodavatel,doklad,zaplatene) VALUES (?,?,?,?,?,?,?,?)', [(int)$pod, $g($r, 'polozka'), $kat, num($g($r, 'cena')), $g($r, 'dph') === '' ? 23 : num($g($r, 'dph')), $g($r, 'dodavatel') ?: null, $g($r, 'doklad') ?: null, in_array(norm($g($r, 'zaplatene')), ['ano', 'a', '1', 'x'], true) ? 1 : 0]);
+          $stats['nove']++;
+        }
+      }
+      foreach ($fakt ?? [] as $oid => [$cis, $zapl, $stv]) {
+        $s = q('SELECT COALESCE(SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)),0) b, COALESCE(SUM(ROUND(mnozstvo*cena_bez_dph*(1-zlava_pct/100)*sadzba_dph/100,2)),0) d FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetch();
+        if (!q('SELECT 1 FROM faktura WHERE objednavka_id=?', [$oid])->fetchColumn())
+          q('INSERT INTO faktura (objednavka_id,cislo,suma_bez_dph,suma_s_dph,zaplatena) VALUES (?,?,?,?,?)', [$oid, $cis ?: null, $s['b'], $s['b'] + $s['d'], $stv === 'zaplatena' ? ($zapl ?: null) : null]);
       }
       if ($run === 'ostry') { db()->commit(); log_akcia('import', 0, 'import ' . $typ, $imp['nazov'] . ': ' . json_encode($stats)); @unlink("$tmpdir/{$imp['tok']}.csv"); unset($_SESSION['imp']); }
       else db()->rollBack();
