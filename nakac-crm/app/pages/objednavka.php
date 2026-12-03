@@ -69,25 +69,61 @@ if (!$id) {
 $pol = q('SELECT * FROM objednavka_polozka WHERE objednavka_id=? ORDER BY id', [$id])->fetchAll();
 $cen = q('SELECT id, CONCAT(nazov," – ",REPLACE(FORMAT(cena_bez_dph,2),",","")," €") n FROM cennik_polozka WHERE projekt_id=? AND rocnik=? AND (podujatie_id IS NULL OR podujatie_id=?) AND aktivna=1 AND jednotka NOT IN ("m²","m2","stánok") ORDER BY nazov', [$o['projekt_id'], $o['rocnik'], $o['podujatie_id']])->fetchAll(PDO::FETCH_KEY_PAIR);
 $kont = q('SELECT id,meno FROM kontakt WHERE organizacia_id=?', [$o['organizacia_id']])->fetchAll(PDO::FETCH_KEY_PAIR);
-layout_top('Objednávka ' . $o['cislo'], 'objednavky', '<a href="' . url('objednavky') . '">Objednávky</a> / <a href="' . url('klient', ['id' => $o['organizacia_id']]) . '">' . e($o['org']) . '</a> · <a href="' . url('podujatie', ['id' => $o['podujatie_id']]) . '">' . e($o['pod']) . '</a>');
-?><div class="cols"><div class="w2"><?php card_start('Položky'); ?>
-<div class="tw"><table><tr><th>Položka</th><th class="r">Množ.</th><th class="r">Cena</th><th class="r">Zľava</th><th class="r">Vyst.</th><th class="r">Spolu bez DPH</th><th></th></tr>
-<?php $bez = 0; $dph = 0; foreach ($pol as $x): $s = $x['mnozstvo'] * $x['cena_bez_dph'] * (1 - $x['zlava_pct'] / 100); $bez += $s; $dph += round($s * $x['sadzba_dph'] / 100, 2); $m2 = $x['velkost_m2'] !== null && (float)$x['mnozstvo'] === (float)$x['velkost_m2']; ?>
-<tr><td><?= e($x['nazov']) ?></td><td class="r"><?= e(m2txt((float)$x['mnozstvo'])) ?><?= $m2 ? ' m²' : '' ?></td><td class="r"><?= eur($x['cena_bez_dph']) ?><?= $m2 ? ' / m²' : '' ?></td><td class="r"><?= e((float)$x['zlava_pct']) ?> %</td><td class="r"><?= e($x['pocet_vystavovatelov']) ?></td><td class="r"><?= eur($s) ?></td>
-<td><?php if (can('edit')): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_polozku"><input type="hidden" name="pid" value="<?= $x['id'] ?>"><button class="btn sm" aria-label="Zmazať položku">×</button></form><?php endif; ?></td></tr><?php endforeach; ?></table></div>
-<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin:14px 0"><span>Spolu bez DPH <b><?= eur($bez) ?></b></span><span class="muted">DPH <?= eur($dph) ?></span><span style="font-size:17px">S DPH <b><?= eur($bez + $dph) ?></b></span></div>
-<?php if (can('edit')): ?><details><summary class="btn sm">+ Pridať stánok</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="stanok"><?= stanok_polia(cena_m2((int)$o['podujatie_id']), (int)$o['podujatie_id']) ?><button class="btn pri">Pridať stánok</button></form></details>
-<details style="margin-top:8px"><summary class="btn sm">+ Pridať inú položku</summary><form method="post" class="f" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="akcia" value="polozka">
-<label class="fl">Z cenníka <?= e($o['rocnik']) ?><select name="cennik_id"><option value="">– vlastná –</option><?= select_opts($cen, '') ?></select></label><label class="fl">Množstvo<input name="mnozstvo" value="1"></label>
-<label class="fl">Vlastná položka<input name="vlastna"></label><label class="fl">Cena bez DPH<input name="vlastna_cena"></label><label class="fl">DPH %<input name="vlastna_dph" value="23"></label><button class="btn pri">Pridať</button></form></details><?php endif;
-card_end(); card_start('História');
-foreach (q("SELECT a.*, u.meno FROM aktivita a LEFT JOIN pouzivatel u ON u.id=a.pouzivatel_id WHERE a.objekt='objednavka' AND a.objekt_id=? ORDER BY a.cas DESC", [$id])->fetchAll() as $a)
-  echo '<div style="padding:7px 0;border-bottom:1px solid #EEF1F6">' . e($a['akcia']) . ($a['detail'] ? ' – ' . e($a['detail']) : '') . '<div class="muted">' . e($a['meno'] ?: 'systém') . ' · ' . date('j. n. Y H:i', strtotime($a['cas'])) . '</div></div>';
-card_end(); ?></div><div><?php card_start('Stav'); ?>
-<p><?= chip($o['stav']) ?> <span class="muted">· zdroj: <?= e($o['zdroj']) ?> · <?= datum($o['vytvorene']) ?></span></p>
-<?php if (can('edit')): ?><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><label class="fl">Zmeniť stav<select name="stav"><?= select_opts(STAVY, $o['stav']) ?></select></label><div style="display:flex;align-items:flex-end"><button class="btn pri">Uložiť stav</button></div></form>
-<p class="muted">Vystavenie faktúry v SuperFaktúre pribudne v ďalšej etape. Nič sa nevystaví ani neodošle samo.</p><?php endif; card_end();
-card_start('Údaje'); ?><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="udaje">
-<label class="fl w">Kontakt<select name="kontakt_id"<?= can('edit') ? '' : ' disabled' ?>><option value="">–</option><?= select_opts($kont, $o['kontakt_id']) ?></select></label><label class="fl w">Číslo stánku<input name="stanok" value="<?= e($o['stanok']) ?>"></label>
-<label class="fl w">Poznámka<textarea name="poznamka"><?= e($o['poznamka']) ?></textarea></label><?php if (can('edit')): ?><button class="btn pri">Uložiť</button><?php endif; ?></form><?php card_end(); ?></div></div>
+$g = q('SELECT * FROM organizacia WHERE id=?', [$o['organizacia_id']])->fetch();
+$pd = q('SELECT p.*, pr.nazov projekt, pr.skratka, pr.farba FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id WHERE p.id=?', [$o['podujatie_id']])->fetch();
+$kid = $o['kontakt_id'] ?: (int)q('SELECT id FROM kontakt WHERE organizacia_id=? ORDER BY id LIMIT 1', [$o['organizacia_id']])->fetchColumn();
+$k = $kid ? q('SELECT * FROM kontakt WHERE id=?', [$kid])->fetch() : null;
+$kem = q("SELECT hodnota FROM kontakt_udaj WHERE organizacia_id=? AND druh='email' ORDER BY kontakt_id<=>? DESC, id LIMIT 1", [$o['organizacia_id'], $kid ?: null])->fetchColumn();
+$ktel = q("SELECT hodnota FROM kontakt_udaj WHERE organizacia_id=? AND druh='telefon' ORDER BY kontakt_id<=>? DESC, id LIMIT 1", [$o['organizacia_id'], $kid ?: null])->fetchColumn();
+$fakt = q('SELECT * FROM faktura WHERE objednavka_id=? ORDER BY id', [$id])->fetchAll();
+$hist = q("SELECT a.*, u.meno FROM aktivita a LEFT JOIN pouzivatel u ON u.id=a.pouzivatel_id WHERE a.objekt='objednavka' AND a.objekt_id=? ORDER BY a.cas DESC", [$id])->fetchAll();
+$bez = 0; $dph = 0; foreach ($pol as $x) { $s = $x['mnozstvo'] * $x['cena_bez_dph'] * (1 - $x['zlava_pct'] / 100); $bez += $s; $dph += round($s * $x['sadzba_dph'] / 100, 2); }
+$ini = function ($n) { $w = preg_split('~[\s,.\-–()]+~u', preg_replace('~\b(s\.?\s?r\.?\s?o|a\.?\s?s|spol|v|vo|na|a|z|s)\b\.?~iu', '', $n), -1, PREG_SPLIT_NO_EMPTY); return mb_strtoupper(mb_substr($w[0] ?? $n, 0, 1) . mb_substr($w[1] ?? '', 0, 1)); };
+layout_top('Objednávka ' . $o['cislo'], 'objednavky', '<a href="' . url('objednavky') . '">Objednávky</a> / ' . e($o['cislo']), btn('Karta klienta', url('klient', ['id' => $o['organizacia_id']])) . btn('Podujatie', url('podujatie', ['id' => $o['podujatie_id']])));
+$kroky = ['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakturovaná', 'zaplatena' => 'Zaplatená']; $ix = array_search($o['stav'], array_keys($kroky), true);
+?>
+<div class="ob-steps<?= $o['stav'] === 'zrusena' ? ' zrus' : '' ?>">
+<?php $n = 0; foreach ($kroky as $sk => $st): $n++; $done = $ix !== false && $n - 1 < $ix; $now = $o['stav'] === $sk; ?>
+<form method="post" class="ob-st<?= $done ? ' done' : '' ?><?= $now ? ' now' : '' ?>"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="<?= $sk ?>"><button <?= can('edit') && !$now ? '' : 'disabled' ?> title="<?= $now ? 'Aktuálny stav' : 'Zmeniť stav na ' . $st ?>"><span class="ob-n"><?= $done ? '✓' : $n ?></span><?= $st ?></button></form>
+<?php if ($n < 4): ?><span class="ob-line<?= $done ? ' done' : '' ?>"></span><?php endif; endforeach; ?>
+<span class="ob-meta"><?php if ($o['stav'] === 'zrusena'): ?><?= chip('zrusena') ?> <?php endif; ?>vytvorená <?= datum($o['vytvorene']) ?> · zdroj: <?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'web nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?>
+<?php if (can('edit') && $o['stav'] !== 'zrusena'): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Zrušiť objednávku?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="zrusena"><button class="ob-link">zrušiť objednávku</button></form><?php endif; ?></span>
+</div>
+
+<div class="ob-top">
+<a class="ob-c" href="<?= url('klient', ['id' => $g['id']]) ?>"><span class="l">Klient</span><span class="ob-row"><span class="kc-kav" style="width:36px;height:36px;border-radius:10px"><?= e($ini($g['nazov'])) ?></span><span><b><?= e($g['nazov']) ?></b><small><?= e(TYPY_ORG[$g['typ']] ?? '') ?><?= $g['ico'] ? ' · IČO ' . e($g['ico']) : '' ?></small></span></span></a>
+<div class="ob-c"><span class="l">Kontaktná osoba<?= !$o['kontakt_id'] && $k ? ' <span class="muted">(hlavný kontakt klienta)</span>' : '' ?></span><?php if ($k || $kem || $ktel): ?><?= !empty($k['meno']) ? '<b>' . e($k['meno']) . '</b>' : '<span class="muted" style="font-size:12.5px">meno nezadané</span>' ?><span class="kc-vl" style="margin-top:2px"><?php if ($kem): ?><a href="mailto:<?= e($kem) ?>"><span>✉</span><?= e($kem) ?></a><?php endif; ?><?php if ($ktel): ?><a href="tel:<?= e(preg_replace('~[^\d+]~', '', $ktel)) ?>" class="t"><span>☎</span><?= e($ktel) ?></a><?php endif; ?></span><?php else: ?><span class="muted">Klient nemá kontakt. <a href="<?= url('klient', ['id' => $g['id']]) ?>#novy-kontakt">Pridať</a></span><?php endif; ?></div>
+<a class="ob-c" href="<?= url('podujatie', ['id' => $pd['id']]) ?>"><span class="l">Podujatie / aktivita</span><span><?= druh_stitok($pd['skratka'], $pd['farba']) ?> <b><?= e($pd['nazov']) ?></b></span><small><?= $pd['datum'] ? datum($pd['datum']) . ' · ' : '' ?><?= $pd['miesto'] ? e($pd['miesto']) . ' · ' : '' ?>ročník <?= e($pd['rocnik']) ?><?= $o['stanok'] ? ' · stánok ' . e($o['stanok']) : '' ?></small></a>
+<div class="ob-c ob-sum"><span class="l">Suma objednávky</span><span class="v"><?= eur($bez + $dph) ?></span><small>s DPH · bez DPH <?= eur($bez) ?> · DPH <?= eur($dph) ?></small></div>
+</div>
+
+<div class="ob-grid"><div>
+<section class="card" style="padding:0;overflow:hidden"><div class="ch" style="padding:12px 14px;margin:0;border-bottom:1px solid var(--line)"><h2>Položky <span class="muted" style="font-weight:400"><?= count($pol) ?></span></h2>
+<?php if (can('edit')): ?><div style="display:flex;gap:6px"><button type="button" class="btn sm" onclick="obT('ob-st-f')">+ Stánok</button><button type="button" class="btn sm" onclick="obT('ob-po-f')">+ Iná položka</button></div><?php endif; ?></div>
+<?php if (can('edit')): ?><form method="post" class="f ob-add" id="ob-st-f" hidden><?= csrf_field() ?><input type="hidden" name="akcia" value="stanok"><?= stanok_polia(cena_m2((int)$o['podujatie_id']), (int)$o['podujatie_id']) ?><div style="flex-basis:100%;display:flex;gap:8px"><button class="btn pri sm">Pridať stánok</button><button type="button" class="btn sm" onclick="obT('ob-st-f')">Zrušiť</button></div></form>
+<form method="post" class="f ob-add" id="ob-po-f" hidden><?= csrf_field() ?><input type="hidden" name="akcia" value="polozka">
+<label class="fl">Z cenníka <?= e($o['rocnik']) ?><select name="cennik_id"><option value="">– vlastná položka –</option><?= select_opts($cen, '') ?></select></label><label class="fl" style="flex:0 1 90px">Množstvo<input name="mnozstvo" value="1"></label>
+<label class="fl">alebo vlastná položka<input name="vlastna" placeholder="napr. inzercia 1/2 strany"></label><label class="fl" style="flex:0 1 120px">Cena bez DPH<input name="vlastna_cena"></label><label class="fl" style="flex:0 1 80px">DPH %<input name="vlastna_dph" value="23"></label>
+<div style="flex-basis:100%;display:flex;gap:8px"><button class="btn pri sm">Pridať položku</button><button type="button" class="btn sm" onclick="obT('ob-po-f')">Zrušiť</button></div></form><?php endif; ?>
+<div class="tw" style="margin:0"><table class="ob-t"><tr><th>Položka</th><th class="r">Množstvo</th><th class="r">Cena</th><th class="r">Zľava</th><th class="r">Spolu bez DPH</th><th></th></tr>
+<?php foreach ($pol as $x): $s = $x['mnozstvo'] * $x['cena_bez_dph'] * (1 - $x['zlava_pct'] / 100); $m2 = $x['velkost_m2'] !== null && (float)$x['mnozstvo'] === (float)$x['velkost_m2']; ?>
+<tr><td><b style="font-weight:500"><?= e($x['nazov']) ?></b><?php if ($x['pocet_vystavovatelov'] > 1): ?> <span class="muted" style="font-size:12px">· <?= (int)$x['pocet_vystavovatelov'] ?> vystavovateľov</span><?php endif; ?></td><td class="r"><?= e(m2txt((float)$x['mnozstvo'])) ?><?= $m2 ? ' m²' : ' ks' ?></td><td class="r"><?= eur($x['cena_bez_dph']) ?><?= $m2 ? ' / m²' : '' ?></td><td class="r"><?= (float)$x['zlava_pct'] ? e((float)$x['zlava_pct']) . ' %' : '<span class="muted">–</span>' ?></td><td class="r"><b><?= eur($s) ?></b></td>
+<td class="r" style="width:40px"><?php if (can('edit')): ?><form method="post" onsubmit="return confirm('Zmazať položku <?= e(addslashes($x['nazov'])) ?>?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_polozku"><input type="hidden" name="pid" value="<?= $x['id'] ?>"><button class="ob-x" title="Zmazať položku">×</button></form><?php endif; ?></td></tr><?php endforeach; ?>
+<?php if (!$pol): ?><tr><td colspan="6" class="muted" style="padding:16px">Objednávka zatiaľ nemá položky – pridajte stánok alebo inú položku.</td></tr><?php endif; ?>
+<tr class="ob-tot"><td colspan="4" class="r muted">Spolu bez DPH</td><td class="r"><?= eur($bez) ?></td><td></td></tr>
+<tr class="ob-tot"><td colspan="4" class="r muted">DPH</td><td class="r muted"><?= eur($dph) ?></td><td></td></tr>
+<tr class="ob-tot big"><td colspan="4" class="r">Spolu s DPH</td><td class="r"><?= eur($bez + $dph) ?></td><td></td></tr></table></div></section>
+</div><div>
+<section class="card"><div class="ch"><h2>Faktúry</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
+<?php if ($fakt): foreach ($fakt as $f): $po = !$f['zaplatena'] && $f['splatnost'] && $f['splatnost'] < date('Y-m-d'); ?><div class="ob-f"><span><b><?= e($f['cislo'] ?: '–') ?></b><small>splatná <?= datum($f['splatnost']) ?></small></span><span class="r"><b><?= eur($f['suma_s_dph']) ?></b><small><?= $f['zaplatena'] ? '<span style="color:#22663E">zaplatená ' . datum($f['zaplatena']) . '</span>' : ($po ? '<span style="color:#8A4512">po splatnosti</span>' : 'čaká na platbu') ?></small></span></div><?php endforeach;
+else: ?><p class="muted" style="margin:0;font-size:13px">Zatiaľ bez faktúry.<?= $o['stav'] === 'potvrdena' ? ' Zapíšete ju v <a href="' . url('faktury', ['pod' => $o['podujatie_id']]) . '">Faktúrach</a>.' : '' ?></p><?php endif; ?></section>
+<section class="card"><div class="ch"><h2>Údaje objednávky</h2></div><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="udaje">
+<label class="fl w">Kontaktná osoba<select name="kontakt_id"<?= can('edit') ? '' : ' disabled' ?>><option value=""><?= $kont ? '– hlavný kontakt klienta –' : '– klient nemá kontakty –' ?></option><?= select_opts($kont, $o['kontakt_id']) ?></select></label>
+<label class="fl w">Číslo stánku<input name="stanok" value="<?= e($o['stanok']) ?>" placeholder="napr. B4"></label>
+<label class="fl w">Poznámka<textarea name="poznamka" placeholder="napr. chcú stánok pri vchode"><?= e($o['poznamka']) ?></textarea></label><?php if (can('edit')): ?><button class="btn pri sm">Uložiť</button><?php endif; ?></form></section>
+<section class="card"><div class="ch"><h2>História</h2></div>
+<?php foreach ($hist as $a) echo '<div class="ob-h"><i></i><span>' . e($a['akcia']) . ($a['detail'] ? ' – ' . e($a['detail']) : '') . '<small>' . e($a['meno'] ?: 'systém') . ' · ' . date('j. n. Y H:i', strtotime($a['cas'])) . '</small></span></div>'; ?>
+<div class="ob-h"><i></i><span>Objednávka vytvorená<small><?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'z webu nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?> · <?= datum($o['vytvorene']) ?></small></span></div></section>
+</div></div>
+<script>function obT(i){var f=document.getElementById(i);['ob-st-f','ob-po-f'].forEach(function(x){var e=document.getElementById(x);if(e&&x!==i)e.hidden=true});f.hidden=!f.hidden;if(!f.hidden){var q=f.querySelector('select,input:not([type=hidden])');if(q)q.focus()}}</script>
 <?php layout_bottom();
