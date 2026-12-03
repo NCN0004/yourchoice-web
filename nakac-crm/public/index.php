@@ -3,7 +3,7 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 require APP_DIR . '/layout.php';
 migruj();
 $p = preg_replace('~[^a-z_]~', '', (string)($_GET['p'] ?? 'prehlad')) ?: 'prehlad';
-if (!user() && $p !== 'prihlasenie') go('prihlasenie');
+if (!user() && !in_array($p, ['prihlasenie', 'pozvanka'], true)) go('prihlasenie');
 check_csrf();
 if (user()) ulohy_generuj();
 $f = APP_DIR . '/pages/' . $p . '.php';

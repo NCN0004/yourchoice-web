@@ -10,6 +10,7 @@ app/pages/odhlasenie.php
 app/pages/podujatia.php
 app/pages/podujatie.php
 app/pages/pouzivatelia.php
+app/pages/pozvanka.php
 app/pages/prehlad.php
 app/pages/prihlasenie.php
 app/pages/skoly.php
