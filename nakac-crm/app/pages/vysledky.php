@@ -13,7 +13,7 @@ $mx = max([1, ...array_map(fn($p) => $p['prijmy'], $proj)]);
 layout_top('Výsledky', 'vysledky', 'Zisk a strata každého podujatia a čísla časopisu · sumy bez DPH (NAKAC je platiteľ DPH)', btn('Excel (CSV)', url('vysledky', ['rocnik' => $r, 'projekt' => $pj, 'export' => 1])));
 $rocniky = q("SELECT DISTINCT rocnik FROM podujatie WHERE rocnik IS NOT NULL AND rocnik<>'' ORDER BY rocnik DESC")->fetchAll(PDO::FETCH_COLUMN);
 $sum = ['prijmy' => array_sum(array_column($rows, 'prijmy')), 'naklady' => array_sum(array_column($rows, 'naklady')), 'zisk' => array_sum(array_column($rows, 'zisk'))];
-?><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="tabs" style="margin:0"><?php foreach ($rocniky as $x) echo '<a href="' . url('vysledky', ['rocnik' => $x, 'projekt' => $pj]) . '" class="' . ($x === $r ? 'on' : '') . '">' . e($x) . '</a>'; ?><a href="<?= url('vysledky', ['rocnik' => '', 'projekt' => $pj]) ?>" class="<?= $r === '' ? 'on' : '' ?>">Všetky</a></div>
+?><div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:12px"><div class="tabs" style="margin:0"><?php foreach ($rocniky as $x) echo '<a href="' . url('vysledky', ['rocnik' => $x, 'projekt' => $pj]) . '" class="' . ($x === $r ? 'on' : '') . '">' . e($x) . '</a>'; ?><a href="<?= url('vysledky', ['rocnik' => '', 'projekt' => $pj]) ?>" class="<?= $r === '' ? 'on' : '' ?>">Všetky</a></div>
 <div class="tabs" style="margin:0"><a href="<?= url('vysledky', ['rocnik' => $r]) ?>" class="<?= !$pj ? 'on' : '' ?>">Všetky projekty</a><?php foreach ($projekty as $k => $x) echo '<a href="' . url('vysledky', ['rocnik' => $r, 'projekt' => $k]) . '" class="' . ($k === $pj ? 'on' : '') . '">' . e($x) . '</a>'; ?></div></div>
 <?php
 // porovnanie dvoch podujatí (predvolene: najbližšie podujatie a rovnaké mesto o rok skôr)
@@ -26,7 +26,7 @@ $A = $vs($pa);
 if (!$pb && $A) { [$y] = explode('/', $A['rocnik']); $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? AND id<>? ORDER BY datum DESC LIMIT 1", [$A['projekt_id'], $A['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2), $pa])->fetchColumn(); }
 if (!$pb && $A) $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND id<>? AND (datum < ? OR ? IS NULL) ORDER BY datum DESC, id DESC LIMIT 1", [$A['projekt_id'], $pa, $A['datum'] ?? '9999-12-31', $A['datum'] ?? null])->fetchColumn();
 $B = $vs($pb);
-$vsetky = q("SELECT id, CONCAT(nazov, ' (', rocnik, ')') n FROM podujatie ORDER BY datum IS NULL, datum DESC")->fetchAll(PDO::FETCH_KEY_PAIR);
+$vsetky = q("SELECT id, CONCAT(nazov, ' (', rocnik, ')') n FROM podujatie WHERE (?=0 OR projekt_id=? OR id IN (?,?)) ORDER BY datum IS NULL, datum DESC, nazov DESC", [$pj, $pj, $pa, $pb])->fetchAll(PDO::FETCH_KEY_PAIR);
 card_start('Porovnanie podujatí', ''); ?>
 <form method="get" class="cmp-f"><input type="hidden" name="p" value="vysledky"><input type="hidden" name="rocnik" value="<?= e($r) ?>"><input type="hidden" name="projekt" value="<?= $pj ?>">
 <select name="b" onchange="this.form.submit()"><option value="0">– vyberte –</option><?= select_opts($vsetky, $pb) ?></select><span class="cmp-ar">→</span><select name="a" onchange="this.form.submit()"><?= select_opts($vsetky, $pa) ?></select></form>
