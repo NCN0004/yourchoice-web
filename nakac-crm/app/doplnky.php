@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 2;
+const DB_VERZIA = 3;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -22,6 +22,10 @@ function migruj(): void {
     db()->exec('ALTER TABLE cennik_polozka ADD COLUMN IF NOT EXISTS podujatie_id INT NULL');
     foreach (['emaily_zapnute' => '0', 'smtp_host' => '', 'smtp_port' => '465', 'smtp_user' => 'crm@nakac.sk', 'smtp_heslo' => '', 'prijem_kluc' => bin2hex(random_bytes(16)), 'cron_kluc' => bin2hex(random_bytes(12)), 'ranny_prehlad' => '0'] as $k => $d)
       q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]);
+  }
+  if ($v < 3) {
+    db()->exec('ALTER TABLE kontakt ADD COLUMN IF NOT EXISTS se_odoslane DATETIME NULL');
+    foreach (['se_user' => '', 'se_kluc' => '', 'se_zoznam' => '', 'se_zoznamy' => '[]', 'se_auto' => '0'] as $k => $d) q('INSERT IGNORE INTO nastavenie (kluc,hodnota) VALUES (?,?)', [$k, $d]);
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
@@ -49,6 +53,7 @@ function ulohy_generuj(): void {
   // faktúry po splatnosti
   foreach (q("SELECT f.id, f.cislo, f.objednavka_id, g.nazov, o.organizacia_id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zaplatena IS NULL AND f.splatnost < CURDATE()")->fetchAll() as $f)
     uloha_auto('upomienka-' . $f['id'], 'Upomienka – faktúra ' . ($f['cislo'] ?: '') . ' – ' . $f['nazov'], date('Y-m-d'), ['obj' => $f['objednavka_id'], 'org' => $f['organizacia_id']]);
+  se_auto();
 }
 
 // počty pre zvonček v hlavičke
@@ -118,3 +123,54 @@ function pridaj_povinne(int $oid, int $pod): void {
   foreach (q('SELECT c.* ' . cen_sql('c.povinna=1'), [$pod])->fetchAll() as $c)
     if (!q('SELECT 1 FROM objednavka_polozka WHERE objednavka_id=? AND cennik_polozka_id=?', [$oid, $c['id']])->fetchColumn()) vloz($oid, (int)$c['id'], $c['nazov'], 1, null, (float)$c['cena_bez_dph'], (float)$c['sadzba_dph']);
 }
+
+// ---- SmartEmailing (API v3) ----
+function se_api(string $metoda, string $cesta, ?array $telo = null): array {
+  $u = nast('se_user'); $k = nast('se_kluc');
+  if ($u === '' || $k === '') return ['ok' => false, 'kod' => 0, 'data' => null, 'chyba' => 'Chýba meno alebo API kľúč.'];
+  $url = 'https://app.smartemailing.cz/api/v3/' . ltrim($cesta, '/');
+  if (!function_exists('curl_init')) { // náhradný spôsob bez cURL
+    $ctx = stream_context_create(['http' => ['method' => $metoda, 'ignore_errors' => true, 'timeout' => 30, 'header' => "Authorization: Basic " . base64_encode("$u:$k") . "\r\nContent-Type: application/json\r\nAccept: application/json\r\n", 'content' => $telo !== null ? json_encode($telo, JSON_UNESCAPED_UNICODE) : '']]);
+    $r = @file_get_contents($url, false, $ctx); $kod = isset($http_response_header[0]) && preg_match('~\s(\d{3})\s~', $http_response_header[0], $mm) ? (int)$mm[1] : 0;
+    $d = is_string($r) ? json_decode($r, true) : null;
+    return ['ok' => $kod >= 200 && $kod < 300, 'kod' => $kod, 'data' => $d, 'chyba' => is_array($d) ? ($d['message'] ?? '') : ''];
+  }
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $metoda, CURLOPT_USERPWD => $u . ':' . $k, CURLOPT_TIMEOUT => 30,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json']]);
+  if ($telo !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($telo, JSON_UNESCAPED_UNICODE));
+  $r = curl_exec($ch); $kod = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
+  $d = is_string($r) ? json_decode($r, true) : null;
+  return ['ok' => $kod >= 200 && $kod < 300, 'kod' => $kod, 'data' => $d, 'chyba' => $err ?: (is_array($d) ? ($d['message'] ?? '') : '')];
+}
+function se_zoznamy_nacitaj(): array {
+  $r = se_api('GET', 'contactlists?limit=500');
+  if (!$r['ok']) return $r;
+  $z = []; foreach ((array)($r['data']['data'] ?? []) as $x) $z[(string)$x['id']] = (string)($x['name'] ?? ('Zoznam ' . $x['id']));
+  nast_uloz('se_zoznamy', json_encode($z, JSON_UNESCAPED_UNICODE)); return ['ok' => true, 'zoznamy' => $z];
+}
+// kontakty so súhlasom s novinkami a s e-mailom, ktoré ešte neboli odoslané
+function se_cakajuce(int $limit = 500): array {
+  return q("SELECT k.id, k.meno, g.nazov firma,
+      (SELECT hodnota FROM kontakt_udaj WHERE kontakt_id=k.id AND druh='email' ORDER BY id LIMIT 1) email,
+      (SELECT hodnota FROM kontakt_udaj WHERE kontakt_id=k.id AND druh='telefon' ORDER BY id LIMIT 1) tel
+    FROM kontakt k JOIN organizacia g ON g.id=k.organizacia_id
+    WHERE k.suhlas_novinky=1 AND k.se_odoslane IS NULL AND EXISTS (SELECT 1 FROM kontakt_udaj WHERE kontakt_id=k.id AND druh='email')
+    ORDER BY k.id LIMIT " . max(1, $limit))->fetchAll();
+}
+// pošle kontakty do zvoleného zoznamu; odhlásených nechá odhlásených
+function se_odosli(int $limit = 500): array {
+  $zoz = nast('se_zoznam'); if ($zoz === '') return ['ok' => false, 'pocet' => 0, 'chyba' => 'Nie je vybraný zoznam v SmartEmailingu.'];
+  $k = se_cakajuce($limit); if (!$k) return ['ok' => true, 'pocet' => 0, 'chyba' => ''];
+  $data = [];
+  foreach ($k as $x) {
+    $m = preg_split('~\s+~u', trim((string)$x['meno'])); $m = array_values(array_filter($m, fn($s) => !preg_match('~\.$~u', $s))); // bez titulov (Mgr., Ing.)
+    $data[] = array_filter(['emailaddress' => mb_strtolower(trim((string)$x['email'])), 'name' => $m[0] ?? '', 'surname' => implode(' ', array_slice($m, 1)), 'company' => (string)$x['firma'], 'phone' => (string)($x['tel'] ?? ''),
+      'contactlists' => [['id' => (int)$zoz, 'status' => 'confirmed']]], fn($v) => $v !== '' && $v !== null);
+  }
+  $r = se_api('POST', 'import', ['settings' => ['update' => true, 'preserve_unsubscribed' => true, 'skip_invalid_emails' => true], 'data' => $data]);
+  if (!$r['ok']) return ['ok' => false, 'pocet' => 0, 'chyba' => 'SmartEmailing odpovedal chybou ' . $r['kod'] . ($r['chyba'] ? ': ' . $r['chyba'] : '')];
+  $ids = array_column($k, 'id'); q('UPDATE kontakt SET se_odoslane=NOW() WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')');
+  return ['ok' => true, 'pocet' => count($ids), 'chyba' => ''];
+}
+function se_auto(): void { if (nast('se_auto') === '1' && nast('se_zoznam') !== '') { $r = se_odosli(200); if (!$r['ok']) error_log('CRM SmartEmailing: ' . $r['chyba']); } }

@@ -60,5 +60,6 @@ try {
   uloha_auto('potvrdit-' . $oid, 'Potvrdiť objednávku ' . $c . ' – ' . $t($o['nazov']), date('Y-m-d'), ['obj' => $oid, 'org' => $gid]);
   db()->commit();
 } catch (Throwable $e) { db()->rollBack(); error_log('CRM príjem: ' . $e->getMessage()); $odp(500, ['ok' => false, 'chyba' => 'Objednávku sa nepodarilo uložiť.']); }
+se_auto();
 upozorni('Nová objednávka ' . $c . ' – ' . $t($o['nazov']), "Z webu nakac.sk prišla nová objednávka.\n\nKlient: " . $t($o['nazov']) . "\nČíslo: $c\n" . ($chyby ? "Skontrolovať: " . implode('; ', $chyby) . "\n" : '') . "\nPotvrdiť: https://crm.nakac.sk/?p=objednavka&id=$oid\n");
 $odp(200, ['ok' => true, 'cislo' => $c]);

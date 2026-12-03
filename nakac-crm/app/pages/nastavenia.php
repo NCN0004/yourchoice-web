@@ -9,6 +9,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flash('Nastavenia e-mailov uložené.');
   }
   if ($a === 'test') { $ok = posli_email(nast('notif_komu', 'info@nakac.sk'), 'CRM NAKAC – skúšobný e-mail', "Toto je skúšobný e-mail z CRM NAKAC.\nAk ho čítate, odosielanie funguje.\n"); flash($ok ? 'Skúšobný e-mail odoslaný na ' . nast('notif_komu', 'info@nakac.sk') . '.' : 'E-mail sa neodoslal. Skontrolujte, či je odosielanie zapnuté, server a heslo.'); }
+  if ($a === 'se') {
+    nast_uloz('se_user', post('se_user')); if (post('se_kluc') !== '') nast_uloz('se_kluc', post('se_kluc'));
+    if (post('se_zoznam') !== '') nast_uloz('se_zoznam', post('se_zoznam')); nast_uloz('se_auto', post('se_auto') === '1' ? '1' : '0');
+    $r = se_zoznamy_nacitaj(); flash($r['ok'] ? 'SmartEmailing pripojený – načítaných zoznamov: ' . count($r['zoznamy']) . '.' : 'SmartEmailing sa nepodarilo pripojiť (' . ($r['kod'] ?? 0) . '). Skontrolujte meno a API kľúč.');
+  }
+  if ($a === 'se_odosli') { $r = se_odosli(500); flash($r['ok'] ? 'Do SmartEmailingu odoslaných kontaktov: ' . $r['pocet'] . '.' : $r['chyba']); }
   if ($a === 'novy_kluc') { nast_uloz('prijem_kluc', bin2hex(random_bytes(16))); flash('Vytvorený nový kľúč pre web. Starý prestal platiť.'); }
   go('nastavenia');
 }
@@ -27,10 +33,24 @@ card_start('Napojenia'); ?>
 <div class="tw"><table><tr><th>Služba</th><th>Na čo slúži</th><th>Stav</th></tr>
 <tr><td><b>Formulár na nakac.sk</b></td><td>Objednávky z webu prídu do CRM samy ako „Nová“ a vytvorí sa úloha na potvrdenie.</td><td><?= $web ? $stav('funguje · z webu ' . $web, '#E3F2E8', '#22663E') : $stav('pripravené, čaká na web', '#FFF4DE', '#8A5A00') ?></td></tr>
 <tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?= $stav('pripravuje sa', '#EEF0F1', '#55606A') ?></td></tr>
-<tr><td><b>SmartEmailing</b></td><td>Kontakty so súhlasom s novinkami sa budú posielať do zoznamu na rozosielanie.</td><td><?= $stav('nenapojené', '#EEF0F1', '#55606A') ?></td></tr>
+<tr><td><b>SmartEmailing</b></td><td>Kontakty so súhlasom s novinkami sa posielajú do zoznamu na rozosielanie.</td><td><?= nast('se_zoznam') !== '' ? $stav('napojené' . (nast('se_auto') === '1' ? ' · automaticky' : ' · ručne'), '#E3F2E8', '#22663E') : (nast('se_kluc') !== '' ? $stav('vyberte zoznam', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')) ?></td></tr>
 <tr><td><b>E-maily z crm@nakac.sk</b></td><td>Upozornenia a ranný prehľad na <?= e($komu) ?>.</td><td><?= $zap ? $stav('zapnuté', '#E3F2E8', '#22663E') : $stav('vypnuté', '#FFF4DE', '#8A5A00') ?></td></tr>
 </table></div>
 <?php card_end();
+
+if (can('admin')) { $zoz = json_decode(nast('se_zoznamy', '[]'), true) ?: []; $cak = count(se_cakajuce(100000));
+  $odosl = (int)q('SELECT COUNT(*) FROM kontakt WHERE se_odoslane IS NOT NULL')->fetchColumn();
+  card_start('SmartEmailing'); ?>
+<p class="muted" style="margin-top:0">Do SmartEmailingu idú <b>len kontakty so súhlasom s novinkami</b> a s e-mailom. Kto sa v SmartEmailingu odhlásil, ostane odhlásený. API kľúč nájdete v SmartEmailingu: <b>Nastavenia → API</b>. Meno = prihlasovací e-mail do SmartEmailingu.</p>
+<form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="se">
+<label class="fl">Prihlasovací e-mail (meno)<input name="se_user" value="<?= e(nast('se_user')) ?>" autocomplete="off"></label>
+<label class="fl">API kľúč<input type="password" name="se_kluc" autocomplete="new-password" placeholder="<?= nast('se_kluc') !== '' ? 'uložený – nechajte prázdne' : 'vložte API kľúč' ?>"></label>
+<label class="fl">Zoznam pre kontakty z CRM<select name="se_zoznam"><option value=""><?= $zoz ? '– vyberte –' : 'najprv uložte meno a kľúč' ?></option><?= select_opts($zoz, nast('se_zoznam')) ?></select></label>
+<label class="fl">Posielať nové kontakty automaticky<select name="se_auto"><?= select_opts(['0' => 'nie – len tlačidlom', '1' => 'áno'], nast('se_auto', '0')) ?></select></label>
+<div style="align-self:flex-end"><button class="btn pri">Uložiť a overiť</button></div></form>
+<p style="margin-bottom:0">Čaká na odoslanie: <b><?= $cak ?></b> kontaktov so súhlasom · už odoslané: <?= $odosl ?></p>
+<?php if (nast('se_zoznam') !== '' && $cak): ?><form method="post" style="margin-top:10px" onsubmit="return confirm('Odoslať <?= $cak ?> kontaktov do zoznamu „<?= e($zoz[nast('se_zoznam')] ?? '') ?>“ v SmartEmailingu? Ak má zoznam v SmartEmailingu automatický uvítací e-mail, dostanú ho.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="se_odosli"><button class="btn">Odoslať teraz do zoznamu „<?= e($zoz[nast('se_zoznam')] ?? '') ?>“</button></form><?php endif; ?>
+<?php card_end(); }
 
 card_start('Upozornenia e-mailom'); ?>
 <p class="muted" style="margin-top:0">Odosielateľ crm@nakac.sk. Pošle sa: nová objednávka z webu a ranný prehľad (nové objednávky, faktúry po splatnosti, úlohy na dnes). Nikomu inému CRM nič nepošle.</p>
