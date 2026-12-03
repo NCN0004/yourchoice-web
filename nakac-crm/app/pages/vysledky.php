@@ -2,7 +2,7 @@
 need('financie');
 $r = $_GET['rocnik'] ?? rocnik_aktualny(); $pj = (int)($_GET['projekt'] ?? 0);
 $projekty = q('SELECT id,nazov FROM projekt ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
-$rows = q("SELECT v.*, p.datum, p.mesto, pr.nazov projekt, pr.farba, pr.skratka, (SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=v.id AND plan=1) plan FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id JOIN projekt pr ON pr.id=p.projekt_id WHERE (?='' OR p.rocnik=?) AND (?=0 OR p.projekt_id=?) ORDER BY p.datum", [$r, $r, $pj, $pj])->fetchAll();
+$rows = q("SELECT v.*, p.datum, p.mesto, pr.nazov projekt, pr.farba, pr.skratka, (SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=v.id AND plan=1) plan FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id JOIN projekt pr ON pr.id=p.projekt_id WHERE (?='' OR p.rocnik=?) AND (?=0 OR p.projekt_id=?) ORDER BY COALESCE(p.datum, STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}$')), '%d/%m/%Y'), CONCAT(LEFT(p.rocnik, 4) + 1, '-06-30')) DESC, p.nazov", [$r, $r, $pj, $pj])->fetchAll();
 if (isset($_GET['export'])) {
   header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="vysledky.csv"'); $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
   fputcsv($o, ['Podujatie', 'Projekt', 'Ročník', 'Príjmy bez DPH', 'Náklady bez DPH', 'Zisk', 'Marža %'], ';');
@@ -26,7 +26,7 @@ $A = $vs($pa);
 if (!$pb && $A) { [$y] = explode('/', $A['rocnik']); $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? AND id<>? ORDER BY datum DESC LIMIT 1", [$A['projekt_id'], $A['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2), $pa])->fetchColumn(); }
 if (!$pb && $A) $pb = (int)q("SELECT id FROM podujatie WHERE projekt_id=? AND id<>? AND (datum < ? OR ? IS NULL) ORDER BY datum DESC, id DESC LIMIT 1", [$A['projekt_id'], $pa, $A['datum'] ?? '9999-12-31', $A['datum'] ?? null])->fetchColumn();
 $B = $vs($pb);
-$vsetky = q("SELECT id, CONCAT(nazov, ' (', rocnik, ')') n FROM podujatie WHERE (?=0 OR projekt_id=? OR id IN (?,?)) ORDER BY datum IS NULL, datum DESC, nazov DESC", [$pj, $pj, $pa, $pb])->fetchAll(PDO::FETCH_KEY_PAIR);
+$vsetky = q("SELECT id, CONCAT(nazov, ' (', rocnik, ')') n FROM podujatie WHERE (?=0 OR projekt_id=? OR id IN (?,?)) ORDER BY COALESCE(datum, STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(nazov, '[0-9]{2}/[0-9]{4}$')), '%d/%m/%Y'), CONCAT(LEFT(rocnik, 4) + 1, '-06-30')) DESC, nazov", [$pj, $pj, $pa, $pb])->fetchAll(PDO::FETCH_KEY_PAIR);
 card_start('Porovnanie podujatí', ''); ?>
 <form method="get" class="cmp-f"><input type="hidden" name="p" value="vysledky"><input type="hidden" name="rocnik" value="<?= e($r) ?>"><input type="hidden" name="projekt" value="<?= $pj ?>">
 <select name="b" onchange="this.form.submit()"><option value="0">– vyberte –</option><?= select_opts($vsetky, $pb) ?></select><span class="cmp-ar">→</span><select name="a" onchange="this.form.submit()"><?= select_opts($vsetky, $pa) ?></select></form>
