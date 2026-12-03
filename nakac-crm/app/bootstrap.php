@@ -58,7 +58,7 @@ const TYPY_ORG = ['vysoka_skola' => 'vysoká škola', 'fakulta' => 'fakulta', 'f
 const KATEGORIE = ['priestor', 'technika', 'tlac', 'distribucia', 'reklama', 'ludia', 'catering', 'cestovne', 'ine'];
 const KAT_NAZOV = ['priestor' => 'priestor', 'technika' => 'technika', 'tlac' => 'tlač', 'distribucia' => 'distribúcia', 'reklama' => 'reklama', 'ludia' => 'ľudia', 'catering' => 'catering', 'cestovne' => 'cestovné', 'ine' => 'iné'];
 function chip(string $stav): string {
-  $c = ['nova' => ['#E6EEF9', '#24508A'], 'potvrdena' => ['#E2F2F1', '#1D6660'], 'fakturovana' => ['#FBF1DC', '#7A5410'], 'zaplatena' => ['#E3F2E8', '#22663E'], 'zrusena' => ['#EEF0F1', '#55606A']][$stav] ?? ['#EEF0F1', '#55606A'];
+  $c = ['nova' => ['#E6EEF9', '#24508A'], 'potvrdena' => ['#EEEDFE', '#3C3489'], 'fakturovana' => ['#FBF1DC', '#7A5410'], 'zaplatena' => ['#E3F2E8', '#22663E'], 'zrusena' => ['#EEF0F1', '#55606A']][$stav] ?? ['#EEF0F1', '#55606A'];
   return '<span class="chip" style="background:' . $c[0] . ';color:' . $c[1] . '">' . e(STAVY[$stav] ?? $stav) . '</span>';
 }
 function proj_dot(array $r): string { return '<span class="pj"><i style="background:' . e($r['farba']) . '"></i>' . e($r['projekt']) . '</span>'; }
