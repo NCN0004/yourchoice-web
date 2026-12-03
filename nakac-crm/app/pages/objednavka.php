@@ -41,6 +41,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nn = (string)q('SELECT nazov FROM organizacia WHERE id=?', [$n])->fetchColumn();
     if ($nn !== '') { q('UPDATE objednavka SET organizacia_id=?, kontakt_id=NULL WHERE id=?', [$n, $id]); log_akcia('objednavka', $id, 'presunutá k inému klientovi', $o['org'] . ' → ' . $nn); flash('Objednávka presunutá ku klientovi „' . $nn . '“.'); }
   }
+  if ($a === 'fakt_zaplatena' && $id) {
+    $f = q('SELECT * FROM faktura WHERE id=? AND objednavka_id=?', [(int)post('fid'), $id])->fetch();
+    $dna = preg_match('~^\d{4}-\d{2}-\d{2}$~', post('dna')) ? post('dna') : date('Y-m-d');
+    if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [$dna, $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$id])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$id]); log_akcia('objednavka', $id, 'faktúra uhradená', (string)$f['cislo'] . ' · ' . datum($dna)); flash('Faktúra ' . $f['cislo'] . ' označená ako zaplatená.'); }
+  }
   if ($a === 'udaje' && $id) { q('UPDATE objednavka SET stanok=?, poznamka=?, kontakt_id=? WHERE id=?', [post('stanok') ?: null, post('poznamka') ?: null, (int)post('kontakt_id') ?: null, $id]); log_akcia('objednavka', $id, 'úprava údajov'); flash('Uložené.'); }
   go('objednavka', ['id' => $id]);
 }
@@ -123,7 +128,7 @@ $kroky = ['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakt
 <tr class="ob-tot big"><td colspan="4" class="r">Spolu s DPH</td><td class="r"><?= eur($bez + $dph) ?></td><td></td></tr></table></div></section>
 </div><div>
 <section class="card"><div class="ch"><h2>Faktúry</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
-<?php if ($fakt): foreach ($fakt as $f): $po = !$f['zaplatena'] && $f['splatnost'] && $f['splatnost'] < date('Y-m-d'); ?><div class="ob-f"><span><b><?= e($f['cislo'] ?: '–') ?></b><small>splatná <?= datum($f['splatnost']) ?></small></span><span class="r"><b><?= eur($f['suma_s_dph']) ?></b><small><?= $f['zaplatena'] ? '<span style="color:#22663E">zaplatená ' . datum($f['zaplatena']) . '</span>' : ($po ? '<span style="color:#8A4512">po splatnosti</span>' : 'čaká na platbu') ?></small></span></div><?php endforeach;
+<?php if ($fakt): foreach ($fakt as $f): $po = !$f['zaplatena'] && $f['splatnost'] && $f['splatnost'] < date('Y-m-d'); ?><div class="ob-f"><span><b><?= e($f['cislo'] ?: '–') ?></b><small>splatná <?= datum($f['splatnost']) ?></small></span><span class="r"><b><?= eur($f['suma_s_dph']) ?></b><small><?= $f['zaplatena'] ? '<span style="color:#22663E">zaplatená ' . datum($f['zaplatena']) . '</span>' : ($po ? '<span style="color:#8A4512">po splatnosti</span>' : 'čaká na platbu') ?></small></span><?php if (!$f['zaplatena'] && can('edit')): ?><form method="post" class="ob-pay"><?= csrf_field() ?><input type="hidden" name="akcia" value="fakt_zaplatena"><input type="hidden" name="fid" value="<?= $f['id'] ?>"><label>Zaplatená dňa <input type="date" name="dna" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>"></label><button class="btn sm pri">Označiť ako zaplatenú</button></form><?php endif; ?></div><?php endforeach;
 else: ?><p class="muted" style="margin:0;font-size:13px">Zatiaľ bez faktúry.<?= $o['stav'] === 'potvrdena' ? ' Zapíšete ju v <a href="' . url('faktury', ['pod' => $o['podujatie_id']]) . '">Faktúrach</a>.' : '' ?></p><?php endif; ?></section>
 <section class="card"><div class="ch"><h2>Údaje objednávky</h2></div><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="udaje">
 <label class="fl w">Kontaktná osoba<select name="kontakt_id"<?= can('edit') ? '' : ' disabled' ?>><option value=""><?= $kont ? '– hlavný kontakt klienta –' : '– klient nemá kontakty –' ?></option><?= select_opts($kont, $o['kontakt_id']) ?></select></label>
