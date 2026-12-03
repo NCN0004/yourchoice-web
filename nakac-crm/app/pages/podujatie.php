@@ -70,7 +70,7 @@ $m2t = rtrim(rtrim(number_format($m2, 1, ',', ' '), '0'), ','); ?>
 <nav class="ptabs">
 <a href="<?= url('podujatie', ['id' => $id]) ?>" class="<?= $tab === 'vystavovatelia' ? 'on' : '' ?>"><?= ikona('users', 15) ?> <?= $slovo ?> <span class="n"><?= $predane ?></span></a>
 <?php if (can('financie')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'naklady']) ?>" class="<?= $tab === 'naklady' ? 'on' : '' ?>"><?= ikona('coin', 15) ?> Náklady <span class="n"><?= count($n) ?></span></a><?php endif; ?>
-<?php if (can('edit')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'upravit']) ?>" class="<?= $tab === 'upravit' ? 'on' : '' ?>"><?= ikona('gear', 15) ?> Údaje podujatia</a><?php endif; ?>
+<?php if (can('edit')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'upravit']) ?>" class="<?= $tab === 'upravit' ? 'on' : '' ?>"><?= ikona('gear', 15) ?> Údaje o podujatí</a><?php endif; ?>
 <span class="sp"></span><?php if ($tab === 'vystavovatelia' && $stavy): ?><div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;padding-bottom:8px"><?php foreach (['zaplatena', 'fakturovana', 'potvrdena', 'nova'] as $st) if (!empty($stavy[$st])) echo chip($st) . ' <b style="margin-right:6px">' . $stavy[$st] . '</b>'; ?></div><?php endif; ?></nav>
 <?php if ($tab === 'vystavovatelia'): ?><section class="card"><?php if (can('edit')): $cen = q('SELECT c.* ' . cen_sql('c.povinna=0') . ' ORDER BY c.jednotka<>\'stánok\', c.velkost_m2, c.cena_bez_dph', [$id])->fetchAll(); $povinne = q('SELECT c.nazov, c.cena_bez_dph ' . cen_sql('c.povinna=1'), [$id])->fetchAll();
 $orgs = q('SELECT id,nazov FROM organizacia ORDER BY nazov')->fetchAll(PDO::FETCH_KEY_PAIR); $jeden = $cas ? 'inzerenta' : 'vystavovateľa'; ?>
