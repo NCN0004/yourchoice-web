@@ -82,12 +82,17 @@ card_end(); echo '</div></div>';
 // ---------- 1e) Najväčší klienti + Oplatí sa ozvať ----------
 $top = q("SELECT k.id, k.nazov, SUM(t.s) s, COUNT(*) n FROM (SELECT IF(g.nadradena_id IS NOT NULL AND g.samostatne=0, g.nadradena_id, g.id) kid, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) s
   FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=? JOIN objednavka_polozka op ON op.objednavka_id=o.id
-  WHERE o.stav<>'zrusena' GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid GROUP BY k.id ORDER BY s DESC LIMIT 5", [$r])->fetchAll();
+  WHERE o.stav<>'zrusena' GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid GROUP BY k.id ORDER BY s DESC LIMIT 10", [$r])->fetchAll();
 echo '<div class="cols db-top">';
 echo '<div>'; card_start('Najväčší klienti · ' . $r, btn('Všetci', url('klienti')));
 $mxT = max(1, ...array_map(fn($x) => (float)$x['s'], $top ?: [['s' => 1]]));
-foreach ($top as $i => $x) echo '<a class="db-top5" href="' . url('klient', ['id' => $x['id']]) . '"><span class="i">' . ($i + 1) . '</span><span class="nm"><span class="t">' . e($x['nazov']) . '</span><span class="bar"><i style="width:' . round($x['s'] / $mxT * 100) . '%"></i></span></span><b>' . eur($x['s']) . '</b></a>';
-if ($top) echo '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Top 5 = ' . ($spoluT > 0 ? round(array_sum(array_column($top, 's')) / $spoluT * 100) : 0) . ' % tržieb ročníka. Fakulty sú započítané pod svoju univerzitu.</p>';
+$kr = fn($v) => $v >= 1000 ? number_format($v / 1000, 1, ',', ' ') . ' tis.' : number_format($v, 0, ',', ' ');
+if ($top) {
+  echo '<div class="db-col">';
+  foreach ($top as $i => $x) echo '<a class="c" href="' . url('klient', ['id' => $x['id']]) . '" title="' . e($x['nazov']) . ' · ' . eur($x['s']) . '"><span class="v">' . $kr((float)$x['s']) . '</span><span class="b"><i style="height:' . max(2, round($x['s'] / $mxT * 100)) . '%"></i></span><span class="r">' . ($i + 1) . '</span><span class="t">' . e($x['nazov']) . '</span></a>';
+  echo '</div>';
+  echo '<p class="muted" style="font-size:11.5px;margin:10px 0 0">Top 10 = ' . ($spoluT > 0 ? round(array_sum(array_column($top, 's')) / $spoluT * 100) : 0) . ' % tržieb ročníka. Sumy v € bez DPH. Fakulty sú započítané pod svoju univerzitu.</p>';
+}
 card_end(); echo '</div><div>';
 // ---------- 1b) Oplatí sa ozvať: minulý ročník objednali, tento ešte nie ----------
 $oz = $rMin ? q("SELECT g.id, g.nazov, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) s, MAX(p.nazov) pod
