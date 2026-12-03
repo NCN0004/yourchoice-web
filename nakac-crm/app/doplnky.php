@@ -284,3 +284,23 @@ function druh_stitok(?string $skratka, ?string $farba): string {
   $f = $farba ?: '#556173';
   return '<span class="chip" style="background:' . e($f) . '1F;color:' . e($f) . ';font-weight:700;white-space:nowrap">' . e($t) . '</span>';
 }
+
+// ---- zlúčenie klientov (duplikáty) ----
+function zluc_klienta(int $zdroj, int $ciel): bool {
+  if ($zdroj === $ciel) return false;
+  $g = q('SELECT * FROM organizacia WHERE id=?', [$zdroj])->fetch(); $tg = q('SELECT * FROM organizacia WHERE id=?', [$ciel])->fetch();
+  if (!$g || !$tg) return false;
+  db()->beginTransaction();
+  q('UPDATE objednavka SET organizacia_id=? WHERE organizacia_id=?', [$ciel, $zdroj]); q('UPDATE kontakt SET organizacia_id=? WHERE organizacia_id=?', [$ciel, $zdroj]);
+  q('UPDATE kontakt_udaj SET organizacia_id=? WHERE organizacia_id=?', [$ciel, $zdroj]); q('UPDATE uloha SET organizacia_id=? WHERE organizacia_id=?', [$ciel, $zdroj]);
+  q('UPDATE IGNORE ucast_skoly SET organizacia_id=? WHERE organizacia_id=?', [$ciel, $zdroj]); q('UPDATE organizacia SET nadradena_id=? WHERE nadradena_id=?', [$ciel, $zdroj]);
+  foreach (['ico', 'dic', 'ic_dph', 'ulica', 'psc', 'mesto', 'web', 'kraj_id'] as $k) if (($tg[$k] ?? '') === '' || $tg[$k] === null) q("UPDATE organizacia SET $k=? WHERE id=?", [$g[$k], $ciel]);
+  q('DELETE FROM organizacia WHERE id=?', [$zdroj]); db()->commit();
+  log_akcia('organizacia', $ciel, 'zlúčený s klientom', $g['nazov']); return true;
+}
+function nazov_kluc(string $s): string {
+  $s = mb_strtolower($s); $s = strtr($s, ['á' => 'a', 'ä' => 'a', 'č' => 'c', 'ď' => 'd', 'é' => 'e', 'ě' => 'e', 'í' => 'i', 'ĺ' => 'l', 'ľ' => 'l', 'ň' => 'n', 'ó' => 'o', 'ô' => 'o', 'ŕ' => 'r', 'ř' => 'r', 'š' => 's', 'ť' => 't', 'ú' => 'u', 'ů' => 'u', 'ý' => 'y', 'ž' => 'z', '–' => ' ', '-' => ' ']);
+  $s = preg_replace('~\((.*?)\)~', ' $1 ', $s);
+  $s = preg_replace('~\b(s\.?\s?r\.?\s?o\.?|spol\.?|a\.?\s?s\.?|n\.?\s?o\.?|o\.?\s?z\.?|k\.?\s?s\.?|ok|se|gmbh|ltd|inc|slovakia|slovensko|sk|v\.?\s?o\.?\s?s\.?|z\.?\s?s\.?)\b~u', ' ', $s);
+  $s = preg_replace('~[^a-z0-9 ]+~', ' ', $s); return trim(preg_replace('~\s+~', ' ', $s));
+}

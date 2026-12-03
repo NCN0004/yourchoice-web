@@ -16,7 +16,7 @@ if (isset($_GET['export'])) {
   $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, ['Názov', 'Typ', 'Mesto', 'IČO', 'Kontakt', 'E-mail', 'Telefón', 'Podujatia za posledný rok', 'Objednávky', 'Tržby bez DPH'], ';');
   foreach ($rows as $r) fputcsv($o, [$r['nazov'], TYPY_ORG[$r['typ']], $r['mesto'], $r['ico'], $r['kontakt'], $r['email'], $r['telefon'], implode(', ', array_map(fn($x) => explode('|', $x, 4)[3] ?? '', array_filter(explode(';;', (string)$r['podujatia'])))), $r['obj'], number_format((float)$r['trzby'], 2, ',', '')], ';'); exit;
 }
-layout_top('Klienti', 'klienti', 'Vysoké školy, fakulty, firmy a inštitúcie', can('edit') ? btn('Nový klient', url('klient'), true) : '');
+layout_top('Klienti', 'klienti', 'Vysoké školy, fakulty, firmy a inštitúcie', can('edit') ? btn('Zlúčiť duplikáty', url('duplikaty')) . btn('Nový klient', url('klient'), true) : '');
 card_start(); ?>
 <form class="f" method="get" style="margin-bottom:14px"><input type="hidden" name="p" value="klienti">
 <label class="fl">Hľadať<input name="h" value="<?= e($h) ?>" placeholder="názov, IČO, meno, e‑mail"></label>
