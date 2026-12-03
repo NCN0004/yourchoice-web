@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 9;
+const DB_VERZIA = 10;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -77,6 +77,9 @@ function migruj(): void {
       q('INSERT IGNORE INTO uloha (kluc,nazov,pouzivatel_id,podujatie_id,termin,poznamka) VALUES (?,?,?,?,?,?)', ["naklady-casopis-$c", ($lu ? '' : 'Lucia: ') . "Doplniť náklady časopisu Kam po strednej $c (tlač, distribúcia, grafik)", $lu, $pid, '2026-12-10', 'Otvorte podujatie → záložka Náklady → + Pridať náklad. Zdroj: faktúry od tlačiarne, distribúcie a grafika.']);
     }
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'náklady časopisov 2026',?)", ["pridané položky nákladov: $n, úlohy pre Luciu: 2"]);
+  }
+  if ($v < 10) { // fakulta môže objednávať samostatne, aj keď patrí pod univerzitu
+    if (!q("SHOW COLUMNS FROM organizacia LIKE 'samostatne'")->fetch()) q('ALTER TABLE organizacia ADD samostatne TINYINT(1) NOT NULL DEFAULT 0 AFTER nadradena_id');
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }

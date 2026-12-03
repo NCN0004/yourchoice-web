@@ -34,3 +34,4 @@ public/apple-touch-icon.png
 app/pages/kalendar.php
 app/pages/sprievodca.php
 app/pages/duplikaty.php
+app/pages/fakulty.php

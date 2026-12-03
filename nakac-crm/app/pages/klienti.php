@@ -4,7 +4,7 @@ $cur = rocnik_aktualny(); [$cy] = explode('/', $cur); $prev = ((int)$cy - 1) . '
 $roky = []; for ($y = (int)$cy - 4; $y <= (int)$cy; $y++) $roky[] = $y . '/' . substr((string)($y + 1), 2);
 
 // všetky organizácie (bez stredných škôl) + štatistiky z objednávok
-$org = q("SELECT g.id, g.nazov, g.typ, g.mesto, g.ico,
+$org = q("SELECT g.id, g.nazov, g.typ, g.mesto, g.ico, g.nadradena_id, g.samostatne,
  (SELECT meno FROM kontakt WHERE organizacia_id=g.id ORDER BY id LIMIT 1) kontakt,
  (SELECT hodnota FROM kontakt_udaj u WHERE u.organizacia_id=g.id AND u.druh='email' ORDER BY u.kontakt_id IS NULL, u.kontakt_id, u.id LIMIT 1) email,
  (SELECT hodnota FROM kontakt_udaj u WHERE u.organizacia_id=g.id AND u.druh='telefon' ORDER BY u.kontakt_id IS NULL, u.kontakt_id, u.id LIMIT 1) telefon
@@ -23,7 +23,9 @@ foreach ($st as $s) {
   if (!$g['last'] || $kl > $g['last']['k']) $g['last'] = ['k' => $kl, 'nazov' => $s['nazov'], 'datum' => $s['datum'], 'pid' => $s['pid'], 'rocnik' => $s['rocnik']];
   unset($g);
 }
-$stav = fn($g) => isset($g['roky'][$cur]) ? (isset($g['roky'][$prev]) || array_filter(array_keys($g['roky']), fn($r) => $r < $cur) ? 'aktivni' : 'novi') : (isset($g['roky'][$prev]) ? 'neprisli' : ($g['obj'] ? 'starsi' : 'bez'));
+$stav0 = fn($g) => isset($g['roky'][$cur]) ? (isset($g['roky'][$prev]) || array_filter(array_keys($g['roky']), fn($r) => $r < $cur) ? 'aktivni' : 'novi') : (isset($g['roky'][$prev]) ? 'neprisli' : ($g['obj'] ? 'starsi' : 'bez'));
+// fakulta pod univerzitou: ak univerzita v tomto ročníku prišla, fakulta sa neráta medzi „Neprišli“
+$stav = function ($g) use ($stav0, $org, $cur) { $s = $stav0($g); if ($s === 'neprisli' && $g['nadradena_id'] && !$g['samostatne'] && isset($org[$g['nadradena_id']]['roky'][$cur])) return 'cez'; return $s; };
 $poc = ['vsetci' => count($org), 'aktivni' => 0, 'novi' => 0, 'neprisli' => 0, 'bez' => 0];
 foreach ($org as $g) { $s = $stav($g); if ($s === 'aktivni' || $s === 'novi') $poc['aktivni']++; if ($s === 'novi') $poc['novi']++; if ($s === 'neprisli') $poc['neprisli']++; if ($s === 'bez') $poc['bez']++; }
 $typPoc = array_count_values(array_column($org, 'typ'));
@@ -52,7 +54,7 @@ if (isset($_GET['export'])) {
 $u = fn(array $ch) => url('klienti', array_filter(array_merge(['h' => $h, 'typ' => $typ, 'f' => $f, 'sort' => $sort === 'trzby' ? '' : $sort], $ch), fn($v) => $v !== '' && $v !== null));
 $AV = ['vysoka_skola' => ['#E6EEF9', '#24508A'], 'fakulta' => ['#EEEDFE', '#3C3489'], 'firma' => ['#FBF1DC', '#7A5410'], 'institucia' => ['#E3F2E8', '#22663E'], 'ina' => ['#EEF0F1', '#55606A']];
 $ini = function ($n) { $w = preg_split('~[\s,.\-–()]+~u', preg_replace('~\b(s\.?\s?r\.?\s?o|a\.?\s?s|spol|v|vo|na|a|z|s)\b\.?~iu', '', $n), -1, PREG_SPLIT_NO_EMPTY); return mb_strtoupper(mb_substr($w[0] ?? $n, 0, 1) . mb_substr($w[1] ?? '', 0, 1)); };
-layout_top('Klienti', 'klienti', 'Vysoké školy, fakulty, firmy a inštitúcie', (can('edit') ? btn('Zlúčiť duplikáty', url('duplikaty')) : '') . btn('Excel (CSV)', $u(['export' => 1])) . (can('edit') ? btn('+ Nový klient', url('klient'), true) : ''));
+layout_top('Klienti', 'klienti', 'Vysoké školy, fakulty, firmy a inštitúcie', (can('edit') ? btn('Fakulty → univerzity', url('fakulty')) . btn('Zlúčiť duplikáty', url('duplikaty')) : '') . btn('Excel (CSV)', $u(['export' => 1])) . (can('edit') ? btn('+ Nový klient', url('klient'), true) : ''));
 ?>
 <div class="kl-kpi">
 <?php foreach ([['', 'Všetci klienti', $poc['vsetci'], 'v CRM'], ['aktivni', 'Aktívni ' . $cur, $poc['aktivni'], 'majú objednávku v tomto ročníku'], ['novi', 'Noví ' . $cur, $poc['novi'], 'prvýkrát s nami'], ['neprisli', 'Neprišli ' . $cur, $poc['neprisli'], "boli $prev – tip na obvolanie"]] as [$k, $t, $n, $s]): ?>
@@ -69,7 +71,7 @@ layout_top('Klienti', 'klienti', 'Vysoké školy, fakulty, firmy a inštitúcie'
 <section class="card" style="padding:0;overflow:hidden"><div class="tw" style="margin:0"><table class="kl">
 <tr><th>Klient</th><th>Kontakt</th><th title="Zelená = klient mal v danom ročníku objednávku">Bol v ročníkoch</th><th>Projekty</th><th>Naposledy</th><?php if (can('financie')): ?><th class="r">Tržby spolu</th><?php endif; ?><th></th></tr>
 <?php foreach (array_slice($rows, 0, 400, true) as $id => $r): [$bg, $fg] = $AV[$r['typ']] ?? $AV['ina']; ?><tr>
-<td><a class="kl-n" href="<?= url('klient', ['id' => $id]) ?>"><span class="kl-av" style="background:<?= $bg ?>;color:<?= $fg ?>"><?= e($ini($r['nazov'])) ?></span><span><b><?= e($r['nazov']) ?></b><small><?= e(TYPY_ORG[$r['typ']]) ?><?= $r['mesto'] ? ' · ' . e($r['mesto']) : '' ?></small></span></a></td>
+<td><a class="kl-n" href="<?= url('klient', ['id' => $id]) ?>"><span class="kl-av" style="background:<?= $bg ?>;color:<?= $fg ?>"><?= e($ini($r['nazov'])) ?></span><span><b><?= e($r['nazov']) ?></b><small><?= e(TYPY_ORG[$r['typ']]) ?><?= $r['mesto'] ? ' · ' . e($r['mesto']) : '' ?><?php if ($r['nadradena_id'] && isset($org[$r['nadradena_id']])): ?> · <?= $stav($r) === 'cez' ? 'prišla v rámci ' : 'patrí pod ' ?><?= e($org[$r['nadradena_id']]['nazov']) ?><?php endif; ?></small></span></a></td>
 <td class="kl-c kl-kt"><?php if ($r['kontakt'] || $r['email'] || $r['telefon']): ?><span><?= e($r['kontakt'] ?: '—') ?><?php if ($r['telefon']): ?> · <a href="tel:<?= e(preg_replace('~[^\d+]~', '', $r['telefon'])) ?>" class="tel"><?= e($r['telefon']) ?></a><?php endif; ?></span><?php if ($r['email']): ?><small><a href="mailto:<?= e($r['email']) ?>"><?= e($r['email']) ?></a></small><?php endif; ?><?php else: ?><span class="muted">bez kontaktu</span><?php endif; ?></td>
 <td><span class="rk-p sm"><?php foreach ($roky as $rk) echo '<i class="' . (isset($r['roky'][$rk]) ? 'on' : '') . '" title="Ročník ' . e($rk) . (isset($r['roky'][$rk]) ? ': ' . $r['roky'][$rk] . ' obj.' : ': nebol') . '">' . e(substr($rk, 2, 2)) . '</i>'; ?></span></td>
 <td><span class="kl-pr"><?php foreach ($r['proj'] as $sk => $p) echo '<span style="background:' . e($p['farba']) . '1F;color:' . e($p['farba']) . '" title="' . e(['KNV' => 'Kam na vysokú', 'KPS' => 'Kam po strednej', 'JS' => 'JobSpoT', 'ID' => 'Interview Day'][$sk] ?? $sk) . ': ' . $p['n'] . ' objednávok">' . e(['JS' => 'JS'][$sk] ?? $sk) . ' ' . $p['n'] . '</span>'; ?></span></td>

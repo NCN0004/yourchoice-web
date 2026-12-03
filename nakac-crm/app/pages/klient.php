@@ -2,7 +2,7 @@
 $id = (int)($_GET['id'] ?? 0);
 $g = $id ? q('SELECT * FROM organizacia WHERE id=?', [$id])->fetch() : null;
 if ($id && !$g) go('klienti');
-$F = ['nazov', 'typ', 'nadradena_id', 'ico', 'dic', 'ic_dph', 'ulica', 'psc', 'mesto', 'stat', 'kraj_id', 'web', 'pocet_vystavovatelov', 'poznamka'];
+$F = ['nazov', 'typ', 'nadradena_id', 'samostatne', 'ico', 'dic', 'ic_dph', 'ulica', 'psc', 'mesto', 'stat', 'kraj_id', 'web', 'pocet_vystavovatelov', 'poznamka'];
 if ($id && isset($_GET['gdpr'])) {
   need('edit'); log_akcia('organizacia', $id, 'GDPR export');
   $k = q('SELECT * FROM kontakt WHERE organizacia_id=?', [$id])->fetchAll();
@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($akcia === 'org') {
     $v = []; foreach ($F as $k) $v[$k] = post($k) === '' ? null : post($k);
     if (!$v['nazov'] || !isset(TYPY_ORG[$v['typ'] ?? ''])) { flash('Vyplňte názov a typ.'); go('klient', ['id' => $id]); }
-    $v['stat'] = $v['stat'] ?: 'SK'; $v['pocet_vystavovatelov'] = (int)($v['pocet_vystavovatelov'] ?: 1);
+    $v['samostatne'] = post('samostatne') ? 1 : 0; $v['stat'] = $v['stat'] ?: 'SK'; $v['pocet_vystavovatelov'] = (int)($v['pocet_vystavovatelov'] ?: 1);
     if ($id) { q('UPDATE organizacia SET ' . implode(',', array_map(fn($k) => "$k=?", $F)) . ' WHERE id=?', [...array_values($v), $id]); log_akcia('organizacia', $id, 'úprava'); }
     else { q('INSERT INTO organizacia (' . implode(',', $F) . ') VALUES (' . rtrim(str_repeat('?,', count($F)), ',') . ')', array_values($v)); $id = (int)db()->lastInsertId(); log_akcia('organizacia', $id, 'vytvorenie'); }
     flash('Uložené.'); go('klient', ['id' => $id]);
@@ -65,6 +65,7 @@ if (!$id) {
 <label class="fl w">Názov<input name="nazov" required value="<?= e($g['nazov']) ?>"<?= $ro ?>></label>
 <label class="fl">Typ<select name="typ"<?= $ro ?>><?= select_opts(TYPY_ORG, $g['typ']) ?></select></label>
 <label class="fl">Patrí pod<select name="nadradena_id"<?= $ro ?>><option value="">–</option><?= select_opts($parents, $g['nadradena_id']) ?></select></label>
+<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;align-self:end;padding-bottom:9px" title="Fakulta si objednáva sama – keď príde iba univerzita, fakulta sa ráta medzi Neprišli"><input type="checkbox" name="samostatne" value="1"<?= !empty($g['samostatne']) ? ' checked' : '' ?><?= $ro ? ' disabled' : '' ?>> objednáva samostatne</label>
 <label class="fl">IČO<input name="ico" value="<?= e($g['ico']) ?>"<?= $ro ?>></label><label class="fl">DIČ<input name="dic" value="<?= e($g['dic']) ?>"<?= $ro ?>></label><label class="fl">IČ DPH<input name="ic_dph" value="<?= e($g['ic_dph']) ?>"<?= $ro ?>></label>
 <label class="fl w">Ulica<input name="ulica" value="<?= e($g['ulica']) ?>"<?= $ro ?>></label><label class="fl">PSČ<input name="psc" value="<?= e($g['psc']) ?>"<?= $ro ?>></label><label class="fl">Mesto<input name="mesto" value="<?= e($g['mesto']) ?>"<?= $ro ?>></label>
 <label class="fl">Štát<input name="stat" maxlength="2" value="<?= e($g['stat']) ?>"<?= $ro ?>></label><label class="fl">Kraj<select name="kraj_id"<?= $ro ?>><option value="">–</option><?= select_opts($kraje, $g['kraj_id']) ?></select></label>
@@ -83,7 +84,8 @@ $projO = []; foreach ($o as $x) $projO[$x['skratka']] = $x['projekt'];
 $rocO = array_values(array_unique(array_column($o, 'rocnik')));
 $kontakty = q('SELECT * FROM kontakt WHERE organizacia_id=? ORDER BY id', [$id])->fetchAll();
 $parent = $g['nadradena_id'] ? q('SELECT id,nazov FROM organizacia WHERE id=?', [$g['nadradena_id']])->fetch() : null;
-$deti = q('SELECT id,nazov FROM organizacia WHERE nadradena_id=? ORDER BY nazov', [$id])->fetchAll();
+$deti = q("SELECT g.id, g.nazov, g.samostatne, COALESCE((SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.organizacia_id=g.id AND o.stav<>'zrusena'),0) trzby,
+  (SELECT GROUP_CONCAT(DISTINCT p.rocnik) FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=g.id AND o.stav<>'zrusena') roky FROM organizacia g WHERE g.nadradena_id=? ORDER BY trzby DESC, g.nazov", [$id])->fetchAll();
 $AV = ['vysoka_skola' => ['#E6EEF9', '#24508A'], 'fakulta' => ['#EEEDFE', '#3C3489'], 'firma' => ['#FBF1DC', '#7A5410'], 'institucia' => ['#E3F2E8', '#22663E'], 'ina' => ['#EEF0F1', '#55606A'], 'stredna_skola' => ['#EEF0F1', '#55606A']];
 [$abg, $afg] = $AV[$g['typ']] ?? $AV['ina'];
 $ini = function ($n) { $w = preg_split('~[\s,.\-–()]+~u', preg_replace('~\b(s\.?\s?r\.?\s?o|a\.?\s?s|spol|v|vo|na|a|z|s)\b\.?~iu', '', $n), -1, PREG_SPLIT_NO_EMPTY); return mb_strtoupper(mb_substr($w[0] ?? $n, 0, 1) . mb_substr($w[1] ?? '', 0, 1)); };
@@ -91,7 +93,7 @@ layout_top($g['nazov'], 'klienti', '<a href="' . url('klienti') . '">Klienti</a>
 ?>
 <div class="kc-hero"><span class="kc-av" style="background:<?= $abg ?>;color:<?= $afg ?>"><?= e($ini($g['nazov'])) ?></span>
 <div class="kc-meta"><span class="chip" style="background:<?= $abg ?>;color:<?= $afg ?>"><?= e(TYPY_ORG[$g['typ']] ?? $g['typ']) ?></span>
-<?php if ($parent): ?><span>patrí pod <a href="<?= url('klient', ['id' => $parent['id']]) ?>"><?= e($parent['nazov']) ?></a></span><?php endif; ?>
+<?php if ($parent): ?><span>patrí pod <a href="<?= url('klient', ['id' => $parent['id']]) ?>"><?= e($parent['nazov']) ?></a><?= !empty($g['samostatne']) ? ' · objednáva samostatne' : '' ?></span><?php endif; ?>
 <?php if ($g['ico']): ?><span>IČO <?= e($g['ico']) ?></span><?php endif; ?>
 <?php if ($g['ulica'] || $g['mesto']): ?><span><?= e(trim($g['ulica'] . ', ' . trim($g['psc'] . ' ' . $g['mesto']), ', ')) ?></span><?php endif; ?>
 <?php if ($g['web']): ?><a href="<?= e(preg_match('~^https?://~', $g['web']) ? $g['web'] : 'https://' . $g['web']) ?>" target="_blank" rel="noopener"><?= e(preg_replace('~^https?://~', '', $g['web'])) ?></a><?php endif; ?>
@@ -125,12 +127,14 @@ layout_top($g['nazov'], 'klienti', '<a href="' . url('klienti') . '">Klienti</a>
 <label class="fl">Meno<input name="meno" required></label><label class="fl">Funkcia<input name="funkcia"></label><label class="fl w">E‑maily<input name="emaily"></label><label class="fl w">Telefóny<input name="telefony"></label>
 <label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" name="suhlas" value="1"> Súhlas s novinkami</label><input type="date" name="suhlas_datum" style="width:auto"><div style="flex-basis:100%"><button class="btn pri sm">Pridať kontakt</button></div></form></details><?php endif; ?>
 </section>
-<?php if ($deti): ?><section class="card"><div class="ch"><h2>Fakulty a súčasti</h2><span class="muted"><?= count($deti) ?></span></div><?php foreach ($deti as $d) echo '<a class="kc-sub" href="' . url('klient', ['id' => $d['id']]) . '">' . e($d['nazov']) . '</a>'; ?></section><?php endif; ?>
+<?php if ($deti): $rk5 = []; [$cy5] = explode('/', rocnik_aktualny()); for ($y = (int)$cy5 - 4; $y <= (int)$cy5; $y++) $rk5[] = $y . '/' . substr((string)($y + 1), 2); $dsum = array_sum(array_column($deti, 'trzby')); ?><section class="card"><div class="ch"><h2>Fakulty a súčasti</h2><span class="muted"><?= count($deti) ?><?= can('financie') ? ' · spolu ' . eur($dsum) : '' ?></span></div>
+<?php foreach ($deti as $d): $dr = array_flip(array_filter(explode(',', (string)$d['roky']))); ?><a class="kc-sub kc-fak" href="<?= url('klient', ['id' => $d['id']]) ?>"><span><?= e($d['nazov']) ?><?= $d['samostatne'] ? ' <small class="muted">· objednáva samostatne</small>' : '' ?></span><span class="rk-p sm"><?php foreach ($rk5 as $rk) echo '<i class="' . (isset($dr[$rk]) ? 'on' : '') . '">' . e(substr($rk, 2, 2)) . '</i>'; ?></span><?php if (can('financie')): ?><b><?= $d['trzby'] ? eur($d['trzby']) : '–' ?></b><?php endif; ?></a><?php endforeach; ?></section><?php endif; ?>
 <section class="card"><details id="udaje" class="kc-ud"><summary><h2 style="margin:0;font-size:14px">Údaje organizácie</h2><span class="kc-kedit"><?= can('edit') ? 'upraviť' : 'zobraziť' ?></span></summary><div style="margin-top:12px">
 <form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="org">
 <label class="fl w">Názov<input name="nazov" required value="<?= e($g['nazov']) ?>"<?= $ro ?>></label>
 <label class="fl">Typ<select name="typ"<?= $ro ?>><?= select_opts(TYPY_ORG, $g['typ']) ?></select></label>
 <label class="fl">Patrí pod<select name="nadradena_id"<?= $ro ?>><option value="">–</option><?= select_opts($parents, $g['nadradena_id']) ?></select></label>
+<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;align-self:end;padding-bottom:9px" title="Fakulta si objednáva sama – keď príde iba univerzita, fakulta sa ráta medzi Neprišli"><input type="checkbox" name="samostatne" value="1"<?= !empty($g['samostatne']) ? ' checked' : '' ?><?= $ro ? ' disabled' : '' ?>> objednáva samostatne</label>
 <label class="fl">IČO<input name="ico" value="<?= e($g['ico']) ?>"<?= $ro ?>></label><label class="fl">DIČ<input name="dic" value="<?= e($g['dic']) ?>"<?= $ro ?>></label><label class="fl">IČ DPH<input name="ic_dph" value="<?= e($g['ic_dph']) ?>"<?= $ro ?>></label>
 <label class="fl w">Ulica<input name="ulica" value="<?= e($g['ulica']) ?>"<?= $ro ?>></label><label class="fl">PSČ<input name="psc" value="<?= e($g['psc']) ?>"<?= $ro ?>></label><label class="fl">Mesto<input name="mesto" value="<?= e($g['mesto']) ?>"<?= $ro ?>></label>
 <label class="fl">Štát<input name="stat" maxlength="2" value="<?= e($g['stat']) ?>"<?= $ro ?>></label><label class="fl">Kraj<select name="kraj_id"<?= $ro ?>><option value="">–</option><?= select_opts($kraje, $g['kraj_id']) ?></select></label>
