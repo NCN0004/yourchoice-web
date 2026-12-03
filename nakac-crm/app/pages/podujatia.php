@@ -19,7 +19,7 @@ echo '<div class="tabs" style="margin:0"><a href="' . $u(['rocnik' => '']) . '" 
 foreach (array_unique([rocnik_aktualny(), ...$rocniky]) as $x) echo '<a href="' . $u(['rocnik' => $x]) . '" class="' . ($x === $r ? 'on' : '') . '">' . e($x) . '</a>';
 echo '</div>';
 echo '</div>'; card_start(); ?>
-<div class="tw"><table><tr><th style="width:1%">Druh</th><th style="width:1%">Projekt</th><th>Podujatie / číslo</th><th>Dátum</th><th class="r">Predané</th><?php if (can('financie')): ?><th class="r">Príjmy</th><th class="r">Náklady</th><th class="r">Zisk</th><?php endif; ?></tr>
+<div class="tw"><table><tr><th style="width:1%">Druh</th><th style="width:1%">Projekt</th><th>Podujatie / číslo</th><th>Dátum</th><th class="r">Klienti</th><?php if (can('financie')): ?><th class="r">Príjmy</th><th class="r">Náklady</th><th class="r">Zisk</th><?php endif; ?></tr>
 <?php foreach ($rows as $x): ?><tr><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?></td><td style="white-space:nowrap;padding-right:24px"><?= proj_dot($x) ?></td><td><a href="<?= url('podujatie', ['id' => $x['id']]) ?>" style="font-weight:600"><?= e($x['nazov']) ?></a></td><td><?= datum($x['datum']) ?></td><td class="r"><?= (int)$x['predane'] ?><?= $x['kapacita'] ? ' / ' . (int)$x['kapacita'] : '' ?></td>
 <?php if (can('financie')): ?><td class="r"><?= eur($x['prijmy']) ?></td><td class="r"><?= eur($x['naklady']) ?></td><td class="r <?= $x['zisk'] >= 0 ? 'plus' : 'minus' ?>"><?= eur($x['zisk']) ?></td><?php endif; ?></tr><?php endforeach; ?></table></div>
 <?php card_end();
