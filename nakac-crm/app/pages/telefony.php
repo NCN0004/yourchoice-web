@@ -24,6 +24,11 @@ function tel_plan(): array {
   return $plan;
 }
 $plan = tel_plan();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'zmaz') {
+  $u = q("SELECT * FROM kontakt_udaj WHERE id=? AND druh='telefon'", [(int)post('id')])->fetch();
+  if ($u) { q('DELETE FROM kontakt_udaj WHERE id=?', [$u['id']]); log_akcia('klient', (int)$u['organizacia_id'], 'poznámka v telefóne zmazaná', $u['hodnota']); }
+  go('telefony');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'rozdel') {
   $u = q("SELECT * FROM kontakt_udaj WHERE id=? AND druh='telefon'", [(int)post('id')])->fetch();
   $nove = array_values(array_filter(array_map('trim', preg_split('~\R~', post('hodnoty')))));
@@ -58,7 +63,7 @@ echo '<section class="card kpi"><div class="l">Nedá sa automaticky</div><div cl
 echo '</div>';
 $tab = function (array $l, bool $nova) {
   echo '<div class="tw"><table><tr><th>Klient</th><th>Kontakt</th><th>Teraz</th>' . ($nova ? '<th>Po zjednotení</th>' : '') . '</tr>';
-  foreach ($l as $x) echo '<tr><td><a href="' . url('klient', ['id' => $x['organizacia_id']]) . '">' . e($x['nazov']) . '</a></td><td>' . e($x['meno'] ?? '') . '</td><td class="muted">' . e($x['povodne']) . '</td>'
+  foreach ($l as $x) echo '<tr data-uid="' . $x['id'] . '"><td><a href="' . url('klient', ['id' => $x['organizacia_id']]) . '">' . e($x['nazov']) . '</a></td><td>' . e($x['meno'] ?? '') . '</td><td class="muted">' . e($x['povodne']) . '</td>'
     . ($nova ? '<td><b>' . e($x['nova']) . '</b>' . ($x['stav'] === 'odhad' ? ' <span class="chip" style="background:#FFF4DE;color:#8A5A00" title="Číslo bez predvoľby – podľa klienta odhadujem krajinu">odhad krajiny</span>' : '') . ($x['zmaz'] ? ' <span class="chip" title="Predvoľba a číslo boli v dvoch riadkoch – spojím ich">spojené</span>' : '') . '</td>' : '') . '</tr>';
   echo '</table></div>';
 };
