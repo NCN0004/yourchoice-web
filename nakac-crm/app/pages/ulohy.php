@@ -46,11 +46,13 @@ function uloha_zoznam(array $x): string {
       $nazov = ''; $odkaz = ''; $info = $p['t'] ?? ''; $auto = false;
       if (!empty($p['o'])) { $g = q('SELECT nazov, ico FROM organizacia WHERE id=?', [(int)$p['o']])->fetch(); if (!$g) continue;
         $nazov = $g['nazov']; $odkaz = url('klient', ['id' => (int)$p['o']]); $info = trim(($g['ico'] ? 'IČO ' . $g['ico'] : 'bez IČO') . ($info !== '' ? ' · ' . $info : ''));
-        if (($p['a'] ?? '') === 'nazov') $auto = stripos($g['nazov'], 'NEIDENTIF') === false; }
+        if (($p['a'] ?? '') === 'nazov') $auto = stripos($g['nazov'], 'NEIDENTIF') === false;
+        if (($p['a'] ?? '') === 'zmena') $auto = $g['nazov'] !== ($p['n'] ?? $g['nazov']); }
       elseif (!empty($p['j'])) { $o = q('SELECT o.cislo, g.nazov FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.id=?', [(int)$p['j']])->fetch(); if (!$o) continue;
         $nazov = $o['nazov']; $odkaz = url('objednavka', ['id' => (int)$p['j']]); $info = trim($o['cislo'] . ($info !== '' ? ' · ' . $info : '')); }
       elseif (!empty($p['d'])) { $d = q('SELECT nazov FROM podujatie WHERE id=?', [(int)$p['d']])->fetch(); if (!$d) continue;
-        $nazov = $d['nazov']; $odkaz = url('podujatie', ['id' => (int)$p['d']]); }
+        $nazov = $d['nazov']; $odkaz = url('podujatie', ['id' => (int)$p['d']]);
+        if (($p['a'] ?? '') === 'naklady') { $n = (int)q('SELECT COUNT(*) FROM naklad WHERE podujatie_id=?', [(int)$p['d']])->fetchColumn(); $auto = $n > 0; $info = trim(($n ? 'zapísané náklady: ' . $n : 'zatiaľ bez nákladov') . ($info !== '' ? ' · ' . $info : '')); } }
       else continue;
       $ok = $auto || !empty($p['ok']); $spolu++; if (!$ok) $ost++;
       $ch = can('edit') && !$auto ? '<form method="post">' . csrf_field() . '<input type="hidden" name="akcia" value="odskrtni"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="i" value="' . $i . '"><input type="hidden" name="a_otvor" value="' . $id . '"><button class="zc' . ($ok ? ' on' : '') . '" title="' . ($ok ? 'Vrátiť' : 'Vybavené') . '" aria-label="' . ($ok ? 'Vrátiť' : 'Označiť ako vybavené') . '">' . ($ok ? '✓' : '') . '</button></form>' : '<span class="zc' . ($ok ? ' on' : '') . '">' . ($ok ? '✓' : '') . '</span>';
