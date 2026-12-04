@@ -6,8 +6,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'hotovo') q('UPDATE uloha SET hotovo = IF(hotovo IS NULL, NOW(), NULL) WHERE id=?', [(int)post('id')]);
   if ($a === 'zmaz') { q('DELETE FROM uloha WHERE id=?', [(int)post('id')]); flash('Úloha zmazaná.'); }
   if ($a === 'termin') q('UPDATE uloha SET termin=? WHERE id=?', [preg_match('~^\d{4}-\d{2}-\d{2}$~', post('termin')) ? post('termin') : null, (int)post('id')]);
+  if ($a === 'zoznam') { need('admin'); $j = post('zoznam'); q('UPDATE uloha SET zoznam=? WHERE id=?', [$j === '' ? null : (json_decode($j, true) !== null ? $j : null), (int)post('id')]); }
+  if ($a === 'odskrtni') { // jedna položka zoznamu: hotovo / vrátiť
+    $z = json_decode((string)q('SELECT zoznam FROM uloha WHERE id=?', [(int)post('id')])->fetchColumn(), true); $i = (int)post('i');
+    if (isset($z['p'][$i])) { $z['p'][$i]['ok'] = empty($z['p'][$i]['ok']) ? 1 : 0; q('UPDATE uloha SET zoznam=? WHERE id=?', [json_encode($z, JSON_UNESCAPED_UNICODE), (int)post('id')]); }
+  }
   if ($a === 'komu') q('UPDATE uloha SET pouzivatel_id=? WHERE id=?', [(int)post('kto') ?: null, (int)post('id')]);
-  go('ulohy', array_filter(['ja' => $_GET['ja'] ?? '']));
+  go('ulohy', array_filter(['ja' => $_GET['ja'] ?? '', 'o' => post('a_otvor')]));
 }
 $ja = !empty($_GET['ja']);
 $rows = q("SELECT x.*, p.meno, COALESCE(pd.nazov, pd2.nazov) pod, COALESCE(pd.id, pd2.id) pid, pr.skratka, pr.farba, o.cislo
@@ -26,6 +31,37 @@ foreach ($rows as $x) {
   elseif ($x['termin'] && $x['termin'] <= $tyzden) $stl['Tento týždeň'][] = $x;
   else $stl['Neskôr'][] = $x;
 }
+// Zoznam pri úlohe: konkrétne karty, na ktoré sa dá kliknúť. Položka zmizne sama (zaplatená faktúra, klient s presným názvom) alebo sa odklikne.
+function uloha_zoznam(array $x): string {
+  $z = json_decode((string)($x['zoznam'] ?? ''), true); if (!is_array($z)) return '';
+  $riadky = []; $spolu = 0; $ost = 0; $id = (int)$x['id'];
+  if (($z['auto'] ?? '') === 'nezaplatene') {
+    $f = q("SELECT f.cislo, f.suma_s_dph, f.splatnost, g.nazov, o.id oid, p.nazov pod FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id
+      WHERE f.zaplatena IS NULL AND f.cislo IS NOT NULL ORDER BY g.nazov, f.cislo")->fetchAll();
+    $spolu = $ost = count($f);
+    foreach ($f as $r) $riadky[] = '<a class="zl" href="' . url('objednavka', ['id' => $r['oid']]) . '"><span><span class="zt">' . e($r['nazov']) . '</span><span class="zm">' . e($r['cislo']) . ' · ' . e($r['pod']) . '</span></span><b>' . eur($r['suma_s_dph']) . '</b></a>';
+    $pozn = 'Klik na riadok otvorí objednávku – tam je tlačidlo „Označiť ako zaplatenú“. Zaplatená faktúra zo zoznamu sama zmizne.';
+  } else {
+    foreach (($z['p'] ?? []) as $i => $p) {
+      $nazov = ''; $odkaz = ''; $info = $p['t'] ?? ''; $auto = false;
+      if (!empty($p['o'])) { $g = q('SELECT nazov, ico FROM organizacia WHERE id=?', [(int)$p['o']])->fetch(); if (!$g) continue;
+        $nazov = $g['nazov']; $odkaz = url('klient', ['id' => (int)$p['o']]); $info = trim(($g['ico'] ? 'IČO ' . $g['ico'] : 'bez IČO') . ($info !== '' ? ' · ' . $info : ''));
+        if (($p['a'] ?? '') === 'nazov') $auto = stripos($g['nazov'], 'NEIDENTIF') === false; }
+      elseif (!empty($p['j'])) { $o = q('SELECT o.cislo, g.nazov FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.id=?', [(int)$p['j']])->fetch(); if (!$o) continue;
+        $nazov = $o['nazov']; $odkaz = url('objednavka', ['id' => (int)$p['j']]); $info = trim($o['cislo'] . ($info !== '' ? ' · ' . $info : '')); }
+      elseif (!empty($p['d'])) { $d = q('SELECT nazov FROM podujatie WHERE id=?', [(int)$p['d']])->fetch(); if (!$d) continue;
+        $nazov = $d['nazov']; $odkaz = url('podujatie', ['id' => (int)$p['d']]); }
+      else continue;
+      $ok = $auto || !empty($p['ok']); $spolu++; if (!$ok) $ost++;
+      $ch = can('edit') && !$auto ? '<form method="post">' . csrf_field() . '<input type="hidden" name="akcia" value="odskrtni"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="i" value="' . $i . '"><input type="hidden" name="a_otvor" value="' . $id . '"><button class="zc' . ($ok ? ' on' : '') . '" title="' . ($ok ? 'Vrátiť' : 'Vybavené') . '" aria-label="' . ($ok ? 'Vrátiť' : 'Označiť ako vybavené') . '">' . ($ok ? '✓' : '') . '</button></form>' : '<span class="zc' . ($ok ? ' on' : '') . '">' . ($ok ? '✓' : '') . '</span>';
+      $riadky[] = '<div class="zr' . ($ok ? ' ok' : '') . '">' . $ch . '<a class="zl" href="' . $odkaz . '"><span><span class="zt">' . e($nazov) . '</span>' . ($info !== '' ? '<span class="zm">' . e($info) . '</span>' : '') . '</span><span class="zs">otvoriť →</span></a></div>';
+    }
+    $pozn = $z['pozn'] ?? 'Klik na názov otvorí kartu. Keď je vec vybavená, odškrtnite ju vľavo.';
+  }
+  if (!$spolu) return '';
+  $stav = $ost ? 'zostáva ' . $ost . ' z ' . $spolu : 'všetko vybavené – môžete dať ✓ Hotovo';
+  return '<details class="zz"' . (($_GET['o'] ?? '') == $id ? ' open' : '') . '><summary>Zoznam · <b>' . $stav . '</b></summary><div class="zb">' . implode('', $riadky) . '<p class="zp">' . e($pozn) . '</p></div></details>';
+}
 $TYP = ['KNV' => 'KNV', 'JS' => 'JobSpoT', 'KPS' => 'Časopis', 'ID' => 'Interview Day', 'KNS' => 'Kam na strednú'];
 layout_top('Úlohy', 'ulohy', 'Ručné aj automatické úlohy (napr. 14 dní pred uzávierkou, nové objednávky z webu, faktúry po splatnosti)');
 echo '<div class="tabs"><a href="' . url('ulohy') . '" class="' . (!$ja ? 'on' : '') . '">Všetky</a><a href="' . url('ulohy', ['ja' => 1]) . '" class="' . ($ja ? 'on' : '') . '">Moje</a></div>';
@@ -35,6 +71,8 @@ if (can('edit')) { ?><details class="card" style="margin-bottom:16px" <?= !empty
 <div class="kanban"><?php foreach ($stl as $nazov => $ulohy): ?><div><h3><span><?= e($nazov) ?></span><span><?= count($ulohy) ?></span></h3>
 <?php foreach ($ulohy as $x): $po = !$x['hotovo'] && $x['termin'] && $x['termin'] < $dnes; ?><div class="tk" style="<?= $x['hotovo'] ? 'opacity:.6' : '' ?>">
 <div class="t" style="<?= $x['hotovo'] ? 'text-decoration:line-through' : '' ?>"><?= e($x['nazov']) ?></div>
+<?php if (!$x['hotovo'] && $x['poznamka']): ?><div class="m" style="display:block"><?= e($x['poznamka']) ?></div><?php endif; ?>
+<?php if (!$x['hotovo']) echo uloha_zoznam($x); ?>
 <div class="m"><?php if ($x['skratka']): ?><span class="chip" style="background:<?= e($x['farba']) ?>1F;color:<?= e($x['farba']) ?>"><?= e($TYP[$x['skratka']] ?? $x['skratka']) ?></span><?php endif; ?>
 <?php if ($x['automaticka']): ?><span class="auto">automaticky</span><?php endif; ?>
 <span><?= e($x['meno'] ?? 'ktokoľvek') ?></span><span style="<?= $po ? 'color:#B45309;font-weight:600' : '' ?>"><?= $x['termin'] ? datum($x['termin']) : 'bez termínu' ?></span>

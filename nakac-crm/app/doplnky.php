@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 13;
+const DB_VERZIA = 14;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -108,6 +108,9 @@ function migruj(): void {
   }
   if ($v < 13) { // rola „Všetko vidí, nič nemení“ (napr. spoločník)
     q("ALTER TABLE pouzivatel MODIFY rola ENUM('admin','obchod','prehliadanie','citatel') NOT NULL DEFAULT 'prehliadanie'");
+  }
+  if ($v < 14) { // úloha môže mať zoznam konkrétnych kariet na prejdenie (klienti, objednávky, nezaplatené faktúry)
+    db()->exec('ALTER TABLE uloha ADD COLUMN IF NOT EXISTS zoznam TEXT NULL');
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
