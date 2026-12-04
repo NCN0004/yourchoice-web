@@ -45,7 +45,7 @@ function inz_riadok(int $oid): array {
   foreach (q('SELECT nazov, mnozstvo, velkost_m2 FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetchAll() as $r) {
     $s = inzerat_strany((string)$r['nazov'], $r['velkost_m2']); if ($s === null) continue;
     $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
-    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . '× ' : '') . $t;
+    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . 'x ' : '') . $t;
   }
   return [implode(' + ', $f), $sp];
 }
