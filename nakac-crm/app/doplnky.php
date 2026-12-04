@@ -377,6 +377,7 @@ function inzerat_strany(string $nazov, $velkost = null): ?float {
 }
 function inzerat_format(float $s): string {
   foreach ([[2, 'dvojstrana 2× A4'], [1, 'A4'], [0.5, 'A4/2'], [1 / 3, 'A4/3'], [0.25, 'A4/4'], [0.125, 'A4/8']] as [$k, $t]) if (abs($s - $k) < 0.01) return $t;
+  if ($s > 2 && floor($s) == $s) return (int)$s . '× A4';
   return rtrim(rtrim(number_format($s, 2, ',', ''), '0'), ',') . ' str.';
 }
 function strany_text(float $s): string { $t = rtrim(rtrim(number_format($s, 2, ',', ' '), '0'), ','); return $t . ' ' . ($s == 1 ? 'strana' : (floor($s) != $s || ($s > 1 && $s < 5) ? 'strany' : 'strán')); }
