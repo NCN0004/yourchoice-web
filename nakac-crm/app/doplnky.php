@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 14;
+const DB_VERZIA = 15;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -111,6 +111,9 @@ function migruj(): void {
   }
   if ($v < 14) { // úloha môže mať zoznam konkrétnych kariet na prejdenie (klienti, objednávky, nezaplatené faktúry)
     db()->exec('ALTER TABLE uloha ADD COLUMN IF NOT EXISTS zoznam TEXT NULL');
+  }
+  if ($v < 15) { // číslo časopisu: počet strán
+    db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
@@ -363,6 +366,20 @@ function report_ak_treba(): void {
 }
 
 // štítok druhu aktivity podľa projektu (Výstava / Veľtrh práce / Časopis / Interview Day)
+// veľkosť inzerátu v stranách z názvu položky (napr. „plošná inzercia 1/2“, „Inzercia (0,5 str.)“, „celá“)
+function inzerat_strany(string $nazov, $velkost = null): ?float {
+  $n = mb_strtolower($nazov);
+  if (preg_match('~(\d+(?:[.,]\d+)?)\s*str~u', $n, $m)) return (float)str_replace(',', '.', $m[1]);
+  if (preg_match('~\b1\s*/\s*(2|3|4|8)\b~u', $n, $m)) return 1 / (int)$m[1];
+  if (preg_match('~dvojstr|2\s*strany~u', $n)) return 2.0;
+  if (preg_match('~cel[áýé]|celostr|a4\b~u', $n)) return 1.0;
+  return $velkost !== null && (float)$velkost > 0 && (float)$velkost <= 4 ? (float)$velkost : null;
+}
+function inzerat_format(float $s): string {
+  foreach ([[2, 'dvojstrana 2× A4'], [1, 'A4'], [0.5, 'A4/2'], [1 / 3, 'A4/3'], [0.25, 'A4/4'], [0.125, 'A4/8']] as [$k, $t]) if (abs($s - $k) < 0.01) return $t;
+  return rtrim(rtrim(number_format($s, 2, ',', ''), '0'), ',') . ' str.';
+}
+function strany_text(float $s): string { $t = rtrim(rtrim(number_format($s, 2, ',', ' '), '0'), ','); return $t . ' ' . ($s == 1 ? 'strana' : (floor($s) != $s || ($s > 1 && $s < 5) ? 'strany' : 'strán')); }
 function druh_stitok(?string $skratka, ?string $farba): string {
   $t = ['KNV' => 'Výstava', 'JS' => 'Veľtrh práce', 'KPS' => 'Časopis', 'ID' => 'Interview Day', 'KNS' => 'Výstava'][$skratka ?? ''] ?? ($skratka ?? '');
   $f = $farba ?: '#556173';

@@ -1,12 +1,12 @@
 <?php
-$PF = ['projekt_id', 'rocnik', 'nazov', 'druh', 'mesto', 'kraj_id', 'datum', 'miesto', 'kapacita', 'uzavierka'];
+$PF = ['projekt_id', 'rocnik', 'nazov', 'druh', 'mesto', 'kraj_id', 'datum', 'miesto', 'kapacita', 'uzavierka', 'pocet_stran'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   need('edit'); $v = []; foreach ($PF as $k) $v[] = post($k) === '' ? null : post($k);
   $pid = (int)post('id');
   if (!post('nazov') || !post('rocnik')) { flash('Vyplňte názov a ročník.'); go('podujatia'); }
   if ($pid) q('UPDATE podujatie SET ' . implode(',', array_map(fn($k) => "$k=?", $PF)) . ' WHERE id=?', [...$v, $pid]);
   else { q('INSERT INTO podujatie (' . implode(',', $PF) . ') VALUES (' . rtrim(str_repeat('?,', count($PF)), ',') . ')', $v); $pid = (int)db()->lastInsertId(); }
-  log_akcia('podujatie', $pid, 'uložené'); flash('Podujatie uložené.'); go('podujatie', ['id' => $pid]);
+  log_akcia('podujatie', $pid, 'uložené'); flash(post('druh') === 'cislo_casopisu' ? 'Číslo časopisu uložené.' : 'Podujatie uložené.'); go('podujatie', ['id' => $pid]);
 }
 $r = $_GET['rocnik'] ?? rocnik_aktualny(); $pj = (int)($_GET['projekt'] ?? 0);
 $rocniky = q('SELECT DISTINCT rocnik FROM podujatie ORDER BY rocnik DESC')->fetchAll(PDO::FETCH_COLUMN);

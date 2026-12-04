@@ -39,13 +39,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'zaplatene') { q('UPDATE naklad SET zaplatene=1-zaplatene WHERE id=? AND podujatie_id=?', [(int)post('nid'), $id]); }
   go('podujatie', ['id' => $id, 'tab' => post('tab') ?: (in_array($a, ['naklad','zmaz_naklad','zaplatene'], true) ? 'naklady' : '')]);
 }
+// inzercia jednej objednávky: formát (A4, A4/2 …) a počet strán
+function inz_riadok(int $oid): array {
+  $f = []; $sp = 0.0;
+  foreach (q('SELECT nazov, mnozstvo, velkost_m2 FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetchAll() as $r) {
+    $s = inzerat_strany((string)$r['nazov'], $r['velkost_m2']); if ($s === null) continue;
+    $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
+    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . '× ' : '') . $t;
+  }
+  return [implode(' + ', $f), $sp];
+}
 $v = q('SELECT * FROM vysledok_podujatia WHERE id=?', [$id])->fetch();
 $plan = (float)q('SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=? AND plan=1', [$id])->fetchColumn();
 $vyst = q("SELECT o.id,o.cislo,o.stav,o.stanok,g.nazov,g.pocet_vystavovatelov, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma,
   (SELECT COALESCE(MAX(pocet_vystavovatelov),0) FROM objednavka_polozka WHERE objednavka_id=o.id) pv, (SELECT SUM(velkost_m2) FROM objednavka_polozka WHERE objednavka_id=o.id AND velkost_m2 IS NOT NULL) m2 FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.podujatie_id=? AND o.stav<>'zrusena' ORDER BY g.nazov", [$id])->fetchAll();
 if (isset($_GET['export'])) {
-  header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="vystavovatelia-' . $id . '.csv"');
-  $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, ['Vystavovateľ', 'Stánok', 'Veľkosť m²', 'Počet vystavovateľov', 'Stav'], ';');
+  header('Content-Type: text/csv; charset=utf-8'); $cas0 = $p['druh'] === 'cislo_casopisu' || $p['skratka'] === 'KPS';
+  header('Content-Disposition: attachment; filename="' . ($cas0 ? 'inzerenti-' : 'vystavovatelia-') . $id . '.csv"');
+  $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+  if ($cas0) { fputcsv($o, ['Inzerent', 'Inzercia', 'Strán', 'Stav'], ';'); foreach ($vyst as $x) { [$f, $st] = inz_riadok((int)$x['id']); fputcsv($o, [$x['nazov'], $f, $st ? str_replace('.', ',', (string)$st) : '', STAVY[$x['stav']]], ';'); } exit; }
+  fputcsv($o, ['Vystavovateľ', 'Stánok', 'Veľkosť m²', 'Počet vystavovateľov', 'Stav'], ';');
   foreach ($vyst as $x) fputcsv($o, [$x['nazov'], $x['stanok'], $x['m2'] === null ? '' : (float)$x['m2'], $x['pv'] ?: $x['pocet_vystavovatelov'], STAVY[$x['stav']]], ';'); exit;
 }
 $pocetVyst = array_sum(array_map(fn($x) => (int)($x['pv'] ?: $x['pocet_vystavovatelov']), $vyst));
@@ -56,13 +69,15 @@ $n = can('financie') ? q('SELECT * FROM naklad WHERE podujatie_id=? ORDER BY pla
 $stavy = []; $zapl = 0; foreach ($vyst as $x) { $stavy[$x['stav']] = ($stavy[$x['stav']] ?? 0) + 1; if ($x['stav'] === 'zaplatena') $zapl += (float)$x['suma']; }
 $maM2 = $m2 > 0; $maStanok = (bool)array_filter($vyst, fn($x) => trim((string)$x['stanok']) !== '');
 $cas = $p['druh'] === 'cislo_casopisu' || $p['skratka'] === 'KPS'; $slovo = $cas ? 'Inzerenti' : 'Vystavovatelia'; $slovo2 = $cas ? 'inzerentov' : 'vystavovateľov';
-$meta = druh_stitok($p['skratka'], $p['farba']) . ($p['datum'] ? ' <span>' . datum($p['datum']) . '</span>' : '') . ($p['miesto'] ? ($p['datum'] ? ' · ' : ' ') . '<span>' . e($p['miesto']) . '</span>' : ($p['mesto'] ? ($p['datum'] ? ' · ' : ' ') . '<span>' . e($p['mesto']) . '</span>' : '')) . ($p['uzavierka'] ? ' · uzávierka ' . datum($p['uzavierka']) : '');
-layout_top($p['nazov'], 'podujatia', '<a href="' . url('podujatia') . '">Podujatia</a> / ' . e($p['nazov']),
+$inz = []; $inzStrany = 0.0; if ($cas) foreach ($vyst as $x) { $inz[$x['id']] = inz_riadok((int)$x['id']); $inzStrany += $inz[$x['id']][1]; }
+$meta = druh_stitok($p['skratka'], $p['farba']) . ($p['datum'] ? ' <span>' . datum($p['datum']) . '</span>' : '') . ($p['miesto'] ? ($p['datum'] ? ' · ' : ' ') . '<span>' . e($p['miesto']) . '</span>' : ($p['mesto'] ? ($p['datum'] ? ' · ' : ' ') . '<span>' . e($p['mesto']) . '</span>' : '')) . ($p['uzavierka'] ? ' · uzávierka ' . datum($p['uzavierka']) : '')
+  . ($cas ? ' · ' . ($p['pocet_stran'] ? '<b style="color:var(--ink)">' . e(strany_text((float)$p['pocet_stran'])) . ' v čísle</b>' : (can('edit') ? '<a href="' . url('podujatie', ['id' => $id, 'tab' => 'upravit']) . '#pocet_stran">doplniť počet strán</a>' : 'počet strán nezadaný')) . ($inzStrany ? ' · inzercia ' . e(strany_text($inzStrany)) : '') : '');
+layout_top($p['nazov'], 'podujatia', '<a href="' . url('podujatia') . '">' . ($cas ? 'Časopisy' : 'Podujatia') . '</a> / ' . e($p['nazov']),
   btn('Export ' . $slovo2, url('podujatie', ['id' => $id, 'export' => 1])) . (can('edit') && can('financie') ? btn('+ Pridať náklad', url('podujatie', ['id' => $id, 'tab' => 'naklady']) . '#novy-naklad') : '') . (can('edit') ? btn('+ Pridať ' . ($cas ? 'inzerenta' : 'vystavovateľa'), url('podujatie', ['id' => $id]) . '#novy-klient', true) : ''));
 $m2t = rtrim(rtrim(number_format($m2, 1, ',', ' '), '0'), ','); ?>
 <div style="display:flex;align-items:center;gap:8px;margin:-6px 0 14px;color:var(--mut);font-size:13px"><?= $meta ?></div>
 <div class="grid">
-<a class="card kpi" href="<?= url('podujatie', ['id' => $id]) ?>"><div class="l"><?= $slovo ?></div><div class="v"><?= $predane ?><?= $p['kapacita'] ? ' <small style="font-size:13px;color:var(--mut);font-weight:400">/ ' . (int)$p['kapacita'] . '</small>' : '' ?></div><div class="s"><?= $m2 ? 'predaná plocha ' . e($m2t) . ' m²' : 'objednávok' ?><?= $pocetVyst > $predane ? ' · ' . $pocetVyst . ' vystavovateľov spolu' : '' ?> · <span class="go">zoznam →</span></div></a>
+<a class="card kpi" href="<?= url('podujatie', ['id' => $id]) ?>"><div class="l"><?= $slovo ?></div><div class="v"><?= $predane ?><?= $p['kapacita'] ? ' <small style="font-size:13px;color:var(--mut);font-weight:400">/ ' . (int)$p['kapacita'] . '</small>' : '' ?></div><div class="s"><?= $cas ? ($inzStrany ? 'inzercia ' . e(strany_text($inzStrany)) . ($p['pocet_stran'] ? ' z ' . (int)$p['pocet_stran'] : '') : 'objednávok') : ($m2 ? 'predaná plocha ' . e($m2t) . ' m²' : 'objednávok') ?><?= !$cas && $pocetVyst > $predane ? ' · ' . $pocetVyst . ' vystavovateľov spolu' : '' ?> · <span class="go">zoznam →</span></div></a>
 <?php if (can('financie')): ?><section class="card kpi"><div class="l">Príjmy bez DPH</div><div class="v"><?= eur($v['prijmy']) ?></div><div class="s">zaplatené <?= eur($zapl) ?></div></section>
 <a class="card kpi" href="<?= url('podujatie', ['id' => $id, 'tab' => 'naklady']) ?>#novy-naklad"><div class="l">Náklady bez DPH</div><div class="v"><?= eur($naklSpolu) ?></div><div class="s"><?= $n ? ($plan ? 'z toho plánované ' . eur($plan) . ' · ' : count($n) . ' položiek · ') : '' ?><span class="go"><?= $n ? 'upraviť / pridať →' : '+ zadať náklady' ?></span></div></a>
 <section class="card kpi"><div class="l">Výsledok</div><div class="v <?= $v['prijmy'] - $naklSpolu >= 0 ? 'plus' : 'minus' ?>"><?= eur($v['prijmy'] - $naklSpolu) ?></div><div class="s"><?= $v['prijmy'] > 0 ? 'marža ' . round(($v['prijmy'] - $naklSpolu) / $v['prijmy'] * 100) . ' %' : '' ?><?= $bod ? ' · v zisku od ' . $bod . '. objednávky' : '' ?></div></section><?php endif; ?>
@@ -70,7 +85,7 @@ $m2t = rtrim(rtrim(number_format($m2, 1, ',', ' '), '0'), ','); ?>
 <nav class="ptabs">
 <a href="<?= url('podujatie', ['id' => $id]) ?>" class="<?= $tab === 'vystavovatelia' ? 'on' : '' ?>"><?= ikona('users', 15) ?> <?= $slovo ?> <span class="n"><?= $predane ?></span></a>
 <?php if (can('financie')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'naklady']) ?>" class="<?= $tab === 'naklady' ? 'on' : '' ?>"><?= ikona('coin', 15) ?> Náklady <span class="n"><?= count($n) ?></span></a><?php endif; ?>
-<?php if (can('edit')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'upravit']) ?>" class="<?= $tab === 'upravit' ? 'on' : '' ?>"><?= ikona('gear', 15) ?> Údaje o podujatí</a><?php endif; ?>
+<?php if (can('edit')): ?><a href="<?= url('podujatie', ['id' => $id, 'tab' => 'upravit']) ?>" class="<?= $tab === 'upravit' ? 'on' : '' ?>"><?= ikona('gear', 15) ?> <?= $cas ? 'Údaje o čísle' : 'Údaje o podujatí' ?></a><?php endif; ?>
 <span class="sp"></span><?php if ($tab === 'vystavovatelia' && $stavy): ?><div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;padding-bottom:8px"><?php foreach (['zaplatena', 'fakturovana', 'potvrdena', 'nova'] as $st) if (!empty($stavy[$st])) echo chip($st) . ' <b style="margin-right:6px">' . $stavy[$st] . '</b>'; ?></div><?php endif; ?></nav>
 <?php if ($tab === 'vystavovatelia'): ?><section class="card"><?php if (can('edit')): $cen = q('SELECT c.* ' . cen_sql('c.povinna=0') . ' ORDER BY c.jednotka<>\'stánok\', c.velkost_m2, c.cena_bez_dph', [$id])->fetchAll(); $povinne = q('SELECT c.nazov, c.cena_bez_dph ' . cen_sql('c.povinna=1'), [$id])->fetchAll();
 $orgs = q('SELECT id,nazov FROM organizacia ORDER BY nazov')->fetchAll(PDO::FETCH_KEY_PAIR); $jeden = $cas ? 'inzerenta' : 'vystavovateľa'; ?>
@@ -86,7 +101,7 @@ $orgs = q('SELECT id,nazov FROM organizacia ORDER BY nazov')->fetchAll(PDO::FETC
 <div class="g4"><label class="fl s2">Čo si objednal (z cenníka)<select name="cennik_id" id="nk_cp"><option value="">– vlastná položka (napíšte vpravo) –</option><?php foreach ($cen as $c) echo '<option value="' . $c['id'] . '" data-cena="' . (float)$c['cena_bez_dph'] . '" data-dph="' . (float)$c['sadzba_dph'] . '">' . e($c['nazov']) . ' – ' . eur($c['cena_bez_dph']) . ($c['platne_do'] && $c['platne_do'] < substr((string)$p['datum'], 0, 10) ? ' (do ' . datum($c['platne_do']) . ')' : '') . '</option>'; ?></select></label>
 <label class="fl s2">Názov položky (ak nie je v cenníku)<input name="polozka" placeholder="<?= $cas ? 'napr. inzercia 1/2 strany' : 'napr. stánok 6 m²' ?>"></label></div>
 <div class="g4 g6"><label class="fl">Počet ks<input name="mnozstvo" value="1" inputmode="decimal"></label><label class="fl">Cena bez DPH €<input name="cena" id="nk_cena" inputmode="decimal"></label><label class="fl">Zľava %<input name="zlava" value="0" inputmode="decimal"></label><label class="fl">DPH %<input name="sadzba" id="nk_dph" value="23" inputmode="decimal"></label>
-<label class="fl">Počet vystavovateľov<input name="pv" value="1" inputmode="numeric"></label><?php if (!$cas): ?><label class="fl">Číslo stánku<input name="stanok"></label><?php else: ?><span></span><?php endif; ?></div>
+<?php if (!$cas): ?><label class="fl">Počet vystavovateľov<input name="pv" value="1" inputmode="numeric"></label><label class="fl">Číslo stánku<input name="stanok"></label><?php else: ?><input type="hidden" name="pv" value="1"><span></span><span></span><?php endif; ?></div>
 <div class="g4"><label class="fl">Stav<select name="stav"><?= select_opts(['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakturovaná', 'zaplatena' => 'Zaplatená'], 'potvrdena') ?></select></label><label class="fl s2">Poznámka<input name="poznamka"></label>
 <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;align-self:end;padding-bottom:8px"><input type="checkbox" name="povinne" value="1" <?= $povinne ? 'checked' : 'disabled' ?>> <?= $povinne ? 'pripočítať ' . e(implode(', ', array_map(fn($x) => mb_strtolower($x['nazov']) . ' ' . eur($x['cena_bez_dph']), $povinne))) : 'bez registračného poplatku' ?></label></div>
 <div style="display:flex;gap:10px;align-items:center;margin-top:4px"><button class="btn pri">Pridať <?= $jeden ?></button><span class="muted" style="font-size:12px">Ďalšie položky a faktúru doplníte potom v detaile objednávky.</span></div></form></div></details>
@@ -94,10 +109,10 @@ $orgs = q('SELECT id,nazov FROM organizacia ORDER BY nazov')->fetchAll(PDO::FETC
 kl.addEventListener('input',()=>{const o=[...document.querySelectorAll('#nk_orgs option')].find(x=>x.value===kl.value);oid.value=o?o.dataset.id:'';inf.textContent=kl.value?(o?'✓ existujúci klient – adresu netreba vypĺňať':'nový klient – vytvorí sa'):''});
 cp.addEventListener('change',()=>{const o=cp.selectedOptions[0];if(o.dataset.cena){document.getElementById('nk_cena').value=o.dataset.cena.replace('.',',');document.getElementById('nk_dph').value=o.dataset.dph}});
 const ot=()=>{if(location.hash==='#novy-klient'){const d=document.getElementById('novy-klient');d.open=true;d.scrollIntoView({block:'start'});kl.focus()}};ot();addEventListener('hashchange',ot)})()</script>
-<?php endif; ?><div class="tw"><table><tr><th>Klient</th><?php if ($maStanok): ?><th>Stánok</th><?php endif; ?><?php if ($maM2): ?><th class="r">m²</th><?php endif; ?><th class="r">Vyst.</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
-<?php foreach ($vyst as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['nazov']) ?></a></td><?php if ($maStanok): ?><td><?= e($x['stanok']) ?></td><?php endif; ?><?php if ($maM2): ?><td class="r"><?= $x['m2'] ? e((float)$x['m2']) : '–' ?></td><?php endif; ?><td class="r"><?= (int)($x['pv'] ?: $x['pocet_vystavovatelov']) ?></td><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
+<?php endif; ?><div class="tw"><table><tr><th>Klient</th><?php if ($maStanok): ?><th>Stánok</th><?php endif; ?><?php if ($maM2): ?><th class="r">m²</th><?php endif; ?><?php if ($cas): ?><th>Inzercia</th><?php else: ?><th class="r">Vyst.</th><?php endif; ?><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
+<?php foreach ($vyst as $x): ?><tr><td><a href="<?= url('objednavka', ['id' => $x['id']]) ?>"><?= e($x['nazov']) ?></a></td><?php if ($maStanok): ?><td><?= e($x['stanok']) ?></td><?php endif; ?><?php if ($maM2): ?><td class="r"><?= $x['m2'] ? e((float)$x['m2']) : '–' ?></td><?php endif; ?><?php if ($cas): ?><td><?= e($inz[$x['id']][0] ?: '–') ?></td><?php else: ?><td class="r"><?= (int)($x['pv'] ?: $x['pocet_vystavovatelov']) ?></td><?php endif; ?><?php if (can('financie')): ?><td class="r"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr><?php endforeach; ?>
 <?php if (!$vyst): ?><tr><td colspan="6" class="muted">Zatiaľ nikto – pridajte prvého vo formulári nižšie.</td></tr><?php else: ?>
-<tr><th>Spolu <?= $predane ?></th><?php if ($maStanok): ?><th></th><?php endif; ?><?php if ($maM2): ?><th class="r"><?= e($m2t) ?></th><?php endif; ?><th class="r"><?= $pocetVyst ?></th><?php if (can('financie')): ?><th class="r"><?= eur($v['prijmy']) ?></th><?php endif; ?><th></th></tr><?php endif; ?></table></div></section>
+<tr><th>Spolu <?= $predane ?></th><?php if ($maStanok): ?><th></th><?php endif; ?><?php if ($maM2): ?><th class="r"><?= e($m2t) ?></th><?php endif; ?><?php if ($cas): ?><th><?= $inzStrany ? e(strany_text($inzStrany)) : '' ?></th><?php else: ?><th class="r"><?= $pocetVyst ?></th><?php endif; ?><?php if (can('financie')): ?><th class="r"><?= eur($v['prijmy']) ?></th><?php endif; ?><th></th></tr><?php endif; ?></table></div></section>
 <?php elseif ($tab === 'naklady' && can('financie')): ?><section class="card"><div class="tw"><table><tr><th>Položka</th><th>Kategória</th><th>Dodávateľ / doklad</th><th class="r">Bez DPH</th><th class="r">S DPH</th><th>Zaplatené</th><th></th></tr>
 <?php $s = [0, 0]; foreach ($n as $x): $s[0] += $x['cena_bez_dph']; $s[1] += $x['cena_s_dph']; ?><tr><td><?= e($x['polozka']) ?><?= $x['plan'] ? ' <span class="chip" style="background:#FFF4DF;color:#7A5410">plán</span>' : '' ?></td><td><?= e(KAT_NAZOV[$x['kategoria']]) ?></td><td class="muted"><?= e(trim($x['dodavatel'] . ' · ' . $x['doklad'], ' ·')) ?></td><td class="r"><?= eur($x['cena_bez_dph']) ?></td><td class="r"><?= eur($x['cena_s_dph']) ?></td>
 <td><?php if (can('edit')): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="akcia" value="zaplatene"><input type="hidden" name="nid" value="<?= $x['id'] ?>"><button class="btn sm"><?= $x['zaplatene'] ? '✓ áno' : 'nie' ?></button></form><?php else: echo $x['zaplatene'] ? 'áno' : 'nie'; endif; ?></td>
@@ -113,10 +128,13 @@ const ot=()=>{if(location.hash==='#novy-klient'){const d=document.getElementById
 <?php elseif ($tab === 'upravit' && can('edit')): $projekty = q('SELECT id,nazov FROM projekt ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR); ?><section class="card">
 <form method="post" action="<?= url('podujatia') ?>" class="f"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
 <label class="fl w">Názov<input name="nazov" value="<?= e($p['nazov']) ?>"></label><label class="fl">Projekt<select name="projekt_id"><?= select_opts($projekty, $p['projekt_id']) ?></select></label><label class="fl">Ročník<input name="rocnik" value="<?= e($p['rocnik']) ?>"></label>
-<label class="fl">Druh<select name="druh"><?= select_opts(['podujatie' => 'podujatie', 'cislo_casopisu' => 'číslo časopisu'], $p['druh']) ?></select></label>
-<label class="fl">Dátum<input type="date" name="datum" value="<?= e($p['datum']) ?>"></label><label class="fl">Uzávierka<input type="date" name="uzavierka" value="<?= e($p['uzavierka']) ?>"></label>
+<label class="fl">Druh<select name="druh"><?= select_opts(['podujatie' => 'podujatie', 'cislo_casopisu' => 'číslo časopisu'], $p['druh'] === 'podujatie' && $cas ? 'cislo_casopisu' : $p['druh']) ?></select></label>
+<label class="fl"><?= $cas ? 'Dátum vydania' : 'Dátum' ?><input type="date" name="datum" value="<?= e($p['datum']) ?>"></label><label class="fl">Uzávierka<input type="date" name="uzavierka" value="<?= e($p['uzavierka']) ?>"></label>
+<?php if ($cas): ?><label class="fl">Počet strán čísla<input type="number" name="pocet_stran" id="pocet_stran" min="0" step="4" value="<?= e($p['pocet_stran']) ?>" placeholder="napr. 64"></label><label class="fl">Počet inzertných plôch (nepovinné)<input type="number" name="kapacita" value="<?= e($p['kapacita']) ?>"></label>
+<input type="hidden" name="mesto" value="<?= e($p['mesto']) ?>"><input type="hidden" name="kraj_id" value="<?= e($p['kraj_id']) ?>"><input type="hidden" name="miesto" value="<?= e($p['miesto']) ?>">
+<?php else: ?><input type="hidden" name="pocet_stran" value="<?= e($p['pocet_stran']) ?>">
 <label class="fl">Mesto<input name="mesto" value="<?= e($p['mesto']) ?>"></label><label class="fl">Kraj<select name="kraj_id"><option value="">–</option><?= select_opts(q('SELECT id,nazov FROM kraj')->fetchAll(PDO::FETCH_KEY_PAIR), $p['kraj_id']) ?></select></label>
-<label class="fl">Miesto konania<input name="miesto" value="<?= e($p['miesto']) ?>"></label><label class="fl">Kapacita (počet stánkov)<input type="number" name="kapacita" value="<?= e($p['kapacita']) ?>"></label>
+<label class="fl">Miesto konania<input name="miesto" value="<?= e($p['miesto']) ?>"></label><label class="fl">Kapacita (počet stánkov)<input type="number" name="kapacita" value="<?= e($p['kapacita']) ?>"></label><?php endif; ?>
 <div style="flex-basis:100%"><button class="btn pri">Uložiť</button></div></form></section>
 <?php endif;
 layout_bottom();
