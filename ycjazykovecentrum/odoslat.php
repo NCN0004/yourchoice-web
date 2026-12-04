@@ -24,7 +24,13 @@ function pole($n) { return trim(strip_tags($_POST[$n] ?? '')); }
 $meno = pole('meno'); $email = pole('email'); $telefon = pole('telefon'); $zaujem = pole('zaujem'); $sprava = pole('sprava');
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { header('Location: /#kontakt'); exit; }
 $text = "Nový dopyt z webu ycjazykovecentrum.sk\n\nMeno: $meno\nE-mail: $email\nTelefón: $telefon\nZáujem: $zaujem\n\nSpráva:\n$sprava\n";
-$hlavicky = "From: Web YC jazykové centrum <noreply@ycjazykovecentrum.sk>\r\nReply-To: $email\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-mail($komu, '=?UTF-8?B?' . base64_encode('Dopyt z webu – ' . $zaujem . ' – ' . $meno) . '?=', $text, $hlavicky);
+$od = 'info@ycjazykovecentrum.sk';   // odosielateľ musí byť adresa na tejto doméne
+$predmet = 'Dopyt z webu – ' . $zaujem . ' – ' . $meno;
+$hlavicky = "From: =?UTF-8?B?" . base64_encode('Web YC jazykové centrum') . "?= <$od>\r\nReply-To: $email\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+$ok = mail($komu, '=?UTF-8?B?' . base64_encode($predmet) . '?=', $text, $hlavicky, '-f' . $od);
+// každý dopyt sa uloží aj na server (mimo verejného webu), aby sa nestratil, aj keby e-mail neprišiel
+$dir = dirname(__DIR__) . '/dopyty';
+if (!is_dir($dir)) @mkdir($dir, 0700, true);
+@file_put_contents($dir . '/dopyty.csv', implode(';', array_map(fn($v) => '"' . str_replace('"', "'", preg_replace('~\s+~', ' ', $v)) . '"', [date('Y-m-d H:i:s'), $ok ? 'e-mail odoslaný' : 'E-MAIL ZLYHAL', $meno, $email, $telefon, $zaujem, $sprava])) . "\n", FILE_APPEND);
 header('Location: /dakujeme.html');
 exit;
