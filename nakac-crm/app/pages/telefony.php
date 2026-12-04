@@ -24,6 +24,16 @@ function tel_plan(): array {
   return $plan;
 }
 $plan = tel_plan();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'rozdel') {
+  $u = q("SELECT * FROM kontakt_udaj WHERE id=? AND druh='telefon'", [(int)post('id')])->fetch();
+  $nove = array_values(array_filter(array_map('trim', preg_split('~\R~', post('hodnoty')))));
+  if ($u && $nove) {
+    q('UPDATE kontakt_udaj SET hodnota=? WHERE id=?', [$nove[0], $u['id']]);
+    foreach (array_slice($nove, 1) as $v) q('INSERT INTO kontakt_udaj (organizacia_id,kontakt_id,druh,hodnota) VALUES (?,?,?,?)', [$u['organizacia_id'], $u['kontakt_id'], 'telefon', $v]);
+    log_akcia('klient', (int)$u['organizacia_id'], 'telefón opravený', $u['hodnota'] . ' → ' . implode(', ', $nove));
+  }
+  go('telefony');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'zjednot') {
   $z = 0;
   foreach ($plan as $x) {
