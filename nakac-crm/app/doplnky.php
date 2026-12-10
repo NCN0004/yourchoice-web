@@ -450,7 +450,7 @@ function inzerat_strany(string $nazov, $velkost = null): ?float {
   if (preg_match('~(\d+(?:[.,]\d+)?)\s*str~u', $n, $m)) return (float)str_replace(',', '.', $m[1]);
   if (preg_match('~\b1\s*/\s*(2|3|4|8)\b~u', $n, $m)) return 1 / (int)$m[1];
   if (preg_match('~dvojstr|2\s*strany~u', $n)) return 2.0;
-  if (preg_match('~cel[áýé]|celostr|a4\b~u', $n)) return 1.0;
+  if (preg_match('~cel[áýé]|celostr|a4\b~u', $n)) return $velkost !== null && (float)$velkost > 1 && (float)$velkost <= 4 ? (float)$velkost : 1.0; // „celá“ × 3 strany (napr. VUT 3x A4)
   return $velkost !== null && (float)$velkost > 0 && (float)$velkost <= 4 ? (float)$velkost : null;
 }
 function inzerat_format(float $s): string {
