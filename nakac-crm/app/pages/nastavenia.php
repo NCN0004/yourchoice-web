@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $r = sf_firmy_nacitaj();
     flash($r['ok'] ? 'SuperFaktúra pripojená – ' . (count($r['firmy']) === 1 ? 'firma: ' . reset($r['firmy']) : 'nájdené firmy: ' . count($r['firmy']) . ', vyberte NAKAC') . '.' : 'SuperFaktúru sa nepodarilo pripojiť' . ($r['chyba'] !== '' ? ' (' . $r['chyba'] . ')' : ' (' . $r['kod'] . ')') . '. Skontrolujte e-mail a API kľúč.');
   }
-  if ($a === 'sf_platby') { $r = sf_nacitaj_platby(); flash($r['ok'] ? 'Zo SuperFaktúry: ' . $r['v_sf'] . ' faktúr, spárovaných s CRM ' . $r['sparovane'] . ', novo označených ako uhradené ' . $r['uhradene'] . '.' . ($r['nesparovane'] ? ' V SuperFaktúre sa nenašlo ' . count($r['nesparovane']) . ' neuhradených faktúr z CRM.' : '') : $r['chyba']); }
+  if ($a === 'sf_platby') { $r = sf_nacitaj_platby(); flash($r['ok'] ? 'Zo SuperFaktúry: ' . $r['v_sf'] . ' faktúr, spárovaných s CRM ' . $r['sparovane'] . ', novo označených ako uhradené ' . $r['uhradene'] . '.' . (($r['nesparovane'] || $r['bez_cisla']) ? ' Na kontrolu: ' . (count($r['nesparovane']) + count($r['bez_cisla'])) . ' neuhradených faktúr – zoznam je nižšie.' : '') : $r['chyba']); }
   if ($a === 'se_odosli') { $r = se_odosli(500); flash($r['ok'] ? 'Do SmartEmailingu odoslaných kontaktov: ' . $r['pocet'] . '.' : $r['chyba']); }
   if ($a === 'report') {
     $adr = array_filter(array_map('trim', preg_split('~[,;]~', post('report_komu'))), fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL));
@@ -61,7 +61,11 @@ if (can('admin')) { $fir = json_decode(nast('sf_firmy', '[]'), true) ?: [];
 <?php if (nast('sf_kluc') !== ''): $sy = json_decode(nast('sf_sync', '{}'), true) ?: []; ?>
 <form method="post" class="f" style="margin-top:12px;align-items:center"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_platby"><button class="btn">Načítať platby zo SuperFaktúry teraz</button>
 <span class="muted" style="font-size:12.5px"><?= $sy ? 'Naposledy ' . e(date('j. n. Y H:i', strtotime($sy['cas']))) . ' · spárovaných ' . (int)$sy['sparovane'] . ' faktúr · nenájdených ' . count($sy['nesparovane'] ?? []) : 'Ešte nenačítané.' ?> Robí sa aj samo každé ráno.</span></form>
-<?php if (!empty($sy['nesparovane'])): ?><details style="margin-top:8px;font-size:12.5px"><summary class="muted" style="cursor:pointer">Neuhradené faktúry z CRM, ktoré sa v SuperFaktúre nenašli (<?= count($sy['nesparovane']) ?>)</summary><p class="muted"><?= e(implode(', ', $sy['nesparovane'])) ?></p></details><?php endif; ?>
+<?php $zl = function (array $r, string $nadpis, string $pozn) { if (!$r) return; echo '<details style="margin-top:8px;font-size:12.5px"><summary style="cursor:pointer">' . e($nadpis) . ' (' . count($r) . ')</summary><p class="muted" style="margin:6px 0">' . e($pozn) . '</p>';
+  foreach ($r as $x) echo is_array($x) ? '<a class="db-li sm" href="' . url('objednavka', ['id' => $x['o']]) . '"><span class="t">' . e($x['k']) . '</span><span class="muted">' . e($x['t']) . '</span></a>' : '<div class="db-li sm"><span class="muted">' . e($x) . '</span></div>';
+  echo '</details>'; };
+$zl($sy['bez_cisla'] ?? [], 'Neuhradené faktúry s poznámkou namiesto čísla faktúry', 'V políčku „číslo faktúry“ je text, nie číslo – nedá sa spárovať. Otvorte objednávku a zapíšte skutočné číslo faktúry zo SuperFaktúry.');
+$zl($sy['nesparovane'] ?? [], 'Neuhradené faktúry, ktorých číslo sa v SuperFaktúre nenašlo', 'Skontrolujte číslo (preklep?) alebo či faktúra v SuperFaktúre existuje.'); ?>
 <?php endif; ?>
 <?php card_end(); }
 
