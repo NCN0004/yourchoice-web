@@ -14,6 +14,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post('se_zoznam') !== '') nast_uloz('se_zoznam', post('se_zoznam')); nast_uloz('se_auto', post('se_auto') === '1' ? '1' : '0');
     $r = se_zoznamy_nacitaj(); flash($r['ok'] ? 'SmartEmailing pripojený – načítaných zoznamov: ' . count($r['zoznamy']) . '.' : 'SmartEmailing sa nepodarilo pripojiť (' . ($r['kod'] ?? 0) . '). Skontrolujte meno a API kľúč.');
   }
+  if ($a === 'sf') {
+    nast_uloz('sf_email', post('sf_email')); if (post('sf_kluc') !== '') nast_uloz('sf_kluc', post('sf_kluc'));
+    if (post('sf_firma') !== '') nast_uloz('sf_firma', post('sf_firma'));
+    $r = sf_firmy_nacitaj();
+    flash($r['ok'] ? 'SuperFaktúra pripojená – ' . (count($r['firmy']) === 1 ? 'firma: ' . reset($r['firmy']) : 'nájdené firmy: ' . count($r['firmy']) . ', vyberte NAKAC') . '.' : 'SuperFaktúru sa nepodarilo pripojiť' . ($r['chyba'] !== '' ? ' (' . $r['chyba'] . ')' : ' (' . $r['kod'] . ')') . '. Skontrolujte e-mail a API kľúč.');
+  }
   if ($a === 'se_odosli') { $r = se_odosli(500); flash($r['ok'] ? 'Do SmartEmailingu odoslaných kontaktov: ' . $r['pocet'] . '.' : $r['chyba']); }
   if ($a === 'report') {
     $adr = array_filter(array_map('trim', preg_split('~[,;]~', post('report_komu'))), fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL));
@@ -37,11 +43,21 @@ $stav = fn(string $t, string $bg, string $c) => '<span class="chip" style="backg
 card_start('Napojenia'); ?>
 <div class="tw"><table><tr><th>Služba</th><th>Na čo slúži</th><th>Stav</th></tr>
 <tr><td><b>Formulár na nakac.sk</b></td><td>Objednávky z webu prídu do CRM samy ako „Nová“ a vytvorí sa úloha na potvrdenie.</td><td><?= $web ? $stav('funguje · z webu ' . $web, '#E3F2E8', '#22663E') : $stav('pripravené, čaká na web', '#FFF4DE', '#8A5A00') ?></td></tr>
-<tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?= $stav('pripravuje sa', '#EEF0F1', '#55606A') ?></td></tr>
+<tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?= nast('sf_firma') !== '' ? $stav('kľúč overený · vystavovanie sa pripravuje', '#E3F2E8', '#22663E') : (nast('sf_kluc') !== '' ? $stav('vyberte firmu', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')) ?></td></tr>
 <tr><td><b>SmartEmailing</b></td><td>Kontakty so súhlasom s novinkami sa posielajú do zoznamu na rozosielanie.</td><td><?= nast('se_zoznam') !== '' ? $stav('napojené' . (nast('se_auto') === '1' ? ' · automaticky' : ' · ručne'), '#E3F2E8', '#22663E') : (nast('se_kluc') !== '' ? $stav('vyberte zoznam', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')) ?></td></tr>
 <tr><td><b>E-maily z crm@nakac.sk</b></td><td>Upozornenia a ranný prehľad na <?= e($komu) ?>.</td><td><?= $zap ? $stav('zapnuté', '#E3F2E8', '#22663E') : $stav('vypnuté', '#FFF4DE', '#8A5A00') ?></td></tr>
 </table></div>
 <?php card_end();
+
+if (can('admin')) { $fir = json_decode(nast('sf_firmy', '[]'), true) ?: [];
+  card_start('SuperFaktúra'); ?>
+<p class="muted" style="margin-top:0">API kľúč nájdete v SuperFaktúre: <b>Nástroje → API</b>. E-mail = ten, ktorým sa do SuperFaktúry prihlasujete. Kľúč sa uloží iba v CRM na serveri, nikde inde.</p>
+<form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf">
+<label class="fl">Prihlasovací e-mail do SuperFaktúry<input name="sf_email" type="email" value="<?= e(nast('sf_email')) ?>" autocomplete="off"></label>
+<label class="fl">API kľúč<input type="password" name="sf_kluc" autocomplete="new-password" placeholder="<?= nast('sf_kluc') !== '' ? 'uložený – nechajte prázdne' : 'vložte API kľúč' ?>"></label>
+<label class="fl">Firma (ak máte v SuperFaktúre viac firiem)<select name="sf_firma"><option value=""><?= $fir ? '– vyberte –' : 'načíta sa po uložení' ?></option><?= select_opts($fir, nast('sf_firma')) ?></select></label>
+<div style="align-self:flex-end"><button class="btn pri">Uložiť a overiť</button></div></form>
+<?php card_end(); }
 
 if (can('admin')) { $zoz = json_decode(nast('se_zoznamy', '[]'), true) ?: []; $cak = count(se_cakajuce(100000));
   $odosl = (int)q('SELECT COUNT(*) FROM kontakt WHERE se_odoslane IS NOT NULL')->fetchColumn();

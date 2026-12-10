@@ -218,6 +218,32 @@ function pridaj_povinne(int $oid, int $pod): void {
     if (!q('SELECT 1 FROM objednavka_polozka WHERE objednavka_id=? AND cennik_polozka_id=?', [$oid, $c['id']])->fetchColumn()) vloz($oid, (int)$c['id'], $c['nazov'], 1, null, (float)$c['cena_bez_dph'], (float)$c['sadzba_dph']);
 }
 
+// ---- SuperFaktúra (API) – kľúč je len v databáze (Nastavenia), nikdy na GitHube ----
+function sf_api(string $metoda, string $cesta, ?array $telo = null, ?string $firma = null): array {
+  $m = nast('sf_email'); $k = nast('sf_kluc'); $f = $firma ?? nast('sf_firma');
+  if ($m === '' || $k === '') return ['ok' => false, 'kod' => 0, 'data' => null, 'chyba' => 'Chýba e-mail alebo API kľúč.'];
+  $auth = 'Authorization: SFAPI ' . http_build_query(array_filter(['email' => $m, 'apikey' => $k, 'company_id' => $f, 'module' => 'CRM NAKAC'], fn($v) => $v !== ''));
+  $url = 'https://moja.superfaktura.sk/' . ltrim($cesta, '/');
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $metoda, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => [$auth, 'Accept: application/json']]);
+  if ($telo !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, 'data=' . urlencode(json_encode($telo, JSON_UNESCAPED_UNICODE)));
+  $r = curl_exec($ch); $kod = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
+  $d = is_string($r) ? json_decode($r, true) : null;
+  $chyba = $err ?: (is_array($d) && !empty($d['error']) ? (string)($d['error_message'] ?? $d['message'] ?? 'chyba') : '');
+  return ['ok' => $kod >= 200 && $kod < 300 && $chyba === '' && is_array($d), 'kod' => $kod, 'data' => $d, 'chyba' => $chyba];
+}
+// overenie kľúča: načíta firmy, ku ktorým má účet prístup
+function sf_firmy_nacitaj(): array {
+  $r = sf_api('GET', 'users/getUserCompaniesData/1', null, '');
+  if (!$r['ok']) return $r;
+  $z = [];
+  foreach ((array)($r['data']['data'] ?? []) as $fid => $x) { if (!is_array($x)) continue; $u = $x['UserProfile'] ?? $x['Company'] ?? [];
+    $z[(string)($u['company_id'] ?? $fid)] = trim((string)($u['company_name'] ?? $u['name'] ?? ('Firma ' . $fid)) . (!empty($u['ico']) ? ' · IČO ' . $u['ico'] : '')); }
+  nast_uloz('sf_firmy', json_encode($z, JSON_UNESCAPED_UNICODE));
+  if (count($z) === 1 && nast('sf_firma') === '') nast_uloz('sf_firma', (string)array_key_first($z));
+  return ['ok' => true, 'firmy' => $z];
+}
+
 // ---- SmartEmailing (API v3) ----
 function se_api(string $metoda, string $cesta, ?array $telo = null): array {
   $u = nast('se_user'); $k = nast('se_kluc');
