@@ -15,7 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   go('faktury', array_filter(['f' => $_GET['f'] ?? '', 'projekt' => $_GET['projekt'] ?? '', 'pod' => $_GET['pod'] ?? '']));
 }
-$f = $_GET['f'] ?? ''; $pod = (int)($_GET['pod'] ?? 0); $pj = (int)($_GET['projekt'] ?? 0);
+// predvolená záložka: neuhradené; „Všetky“ = f=vsetky
+$f = (string)($_GET['f'] ?? 'neuhradene'); $pod = (int)($_GET['pod'] ?? 0); $pj = (int)($_GET['projekt'] ?? 0);
 if ($pod && !$pj) $pj = (int)q('SELECT projekt_id FROM podujatie WHERE id=?', [$pod])->fetchColumn();
 $fw = '(?=0 OR p.projekt_id=?) AND (?=0 OR p.id=?)'; $fa = [$pj, $pj, $pod, $pod];
 $projekty = q('SELECT id,nazov FROM projekt ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -47,7 +48,7 @@ echo ($pod || $pj ? '<a href="' . url('faktury') . '" class="muted" style="font-
 <section class="card kpi"><div class="l">Po splatnosti</div><div class="v" style="color:#8A4512"><?= (int)$k['pn'] ?></div><div class="s"><?= eur($k['ps']) ?> s DPH · upomienka sa nepošle sama</div></section>
 <section class="card kpi"><div class="l">Zaplatené tento mesiac</div><div class="v" style="color:#22663E"><?= (int)$k['zn'] ?></div><div class="s"><?= eur($k['zs']) ?> s DPH</div></section>
 </div>
-<?php echo '<div id="vystavene" style="scroll-margin-top:16px"></div><div class="tabs">'; foreach (['' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . $u(['f' => $kk]) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
+<?php echo '<div id="vystavene" style="scroll-margin-top:16px"></div><div class="tabs">'; foreach (['vsetky' => 'Všetky', 'neuhradene' => 'Neuhradené', 'po_splatnosti' => 'Po splatnosti', 'uhradene' => 'Uhradené'] as $kk => $t) echo '<a href="' . $u(['f' => $kk]) . '" class="' . ($f === $kk ? 'on' : '') . '">' . $t . '</a>'; echo '</div>';
 card_start('Vystavené faktúry'); ?>
 <div class="tw"><table><tr><th>Podujatie / aktivita</th><th>Faktúra</th><th>Klient</th><th>Objednávka</th><th class="r">Bez DPH</th><th class="r">S DPH</th><th>Splatnosť</th><th>Stav</th></tr>
 <?php foreach ($rows as $x): $po = !$x['zaplatena'] && $x['termin'] && $x['termin'] < date('Y-m-d'); $dni = $po ? (int)floor((strtotime(date('Y-m-d')) - strtotime($x['termin'])) / 86400) : 0; ?><tr><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <span style="font-weight:500"><?= e(preg_replace('~^Kam na vysokú |^Kam po strednej |^JobSpoT |^Interview Day ~u', '', $x['pod'])) ?></span></td><td style="white-space:nowrap"><?php if ($x['superfaktura_id']): ?><a href="https://moja.superfaktura.sk/invoices/view/<?= (int)$x['superfaktura_id'] ?>" target="_blank" rel="noopener" title="Otvoriť v SuperFaktúre"><?= e($x['cislo']) ?></a><?php else: ?><?= e($x['cislo'] ?: '–') ?><?php endif; ?></td><td><?= e($x['org']) ?></td><td><a href="<?= url('objednavka', ['id' => $x['oid']]) ?>"><?= e($x['obj']) ?></a></td><td class="r"><?= eur($x['suma_bez_dph']) ?></td><td class="r"><?= eur($x['suma_s_dph']) ?></td><td style="white-space:nowrap;<?= $po ? 'color:#8A4512;font-weight:600' : '' ?>"><?= $x['splatnost'] ? datum($x['splatnost']) : ($x['termin'] ? '<span title="Splatnosť nie je zadaná – počítame 14 dní od vystavenia alebo podujatia">~ ' . datum($x['termin']) . '</span>' : '–') ?></td>
