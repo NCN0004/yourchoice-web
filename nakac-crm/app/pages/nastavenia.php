@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $r = sf_firmy_nacitaj();
     flash($r['ok'] ? 'SuperFaktúra pripojená – ' . (count($r['firmy']) === 1 ? 'firma: ' . reset($r['firmy']) : 'nájdené firmy: ' . count($r['firmy']) . ', vyberte NAKAC') . '.' : 'SuperFaktúru sa nepodarilo pripojiť' . ($r['chyba'] !== '' ? ' (' . $r['chyba'] . ')' : ' (' . $r['kod'] . ')') . '. Skontrolujte e-mail a API kľúč.');
   }
+  if ($a === 'sf_platby') { $r = sf_nacitaj_platby(); flash($r['ok'] ? 'Zo SuperFaktúry: ' . $r['v_sf'] . ' faktúr, spárovaných s CRM ' . $r['sparovane'] . ', novo označených ako uhradené ' . $r['uhradene'] . '.' . ($r['nesparovane'] ? ' V SuperFaktúre sa nenašlo ' . count($r['nesparovane']) . ' neuhradených faktúr z CRM.' : '') : $r['chyba']); }
   if ($a === 'se_odosli') { $r = se_odosli(500); flash($r['ok'] ? 'Do SmartEmailingu odoslaných kontaktov: ' . $r['pocet'] . '.' : $r['chyba']); }
   if ($a === 'report') {
     $adr = array_filter(array_map('trim', preg_split('~[,;]~', post('report_komu'))), fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL));
@@ -57,6 +58,11 @@ if (can('admin')) { $fir = json_decode(nast('sf_firmy', '[]'), true) ?: [];
 <label class="fl">API kľúč<input type="password" name="sf_kluc" autocomplete="new-password" placeholder="<?= nast('sf_kluc') !== '' ? 'uložený – nechajte prázdne' : 'vložte API kľúč' ?>"></label>
 <label class="fl">Firma (ak máte v SuperFaktúre viac firiem)<select name="sf_firma"><option value=""><?= $fir ? '– vyberte –' : 'načíta sa po uložení' ?></option><?= select_opts($fir, nast('sf_firma')) ?></select></label>
 <div style="align-self:flex-end"><button class="btn pri">Uložiť a overiť</button></div></form>
+<?php if (nast('sf_kluc') !== ''): $sy = json_decode(nast('sf_sync', '{}'), true) ?: []; ?>
+<form method="post" class="f" style="margin-top:12px;align-items:center"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_platby"><button class="btn">Načítať platby zo SuperFaktúry teraz</button>
+<span class="muted" style="font-size:12.5px"><?= $sy ? 'Naposledy ' . e(date('j. n. Y H:i', strtotime($sy['cas']))) . ' · spárovaných ' . (int)$sy['sparovane'] . ' faktúr · nenájdených ' . count($sy['nesparovane'] ?? []) : 'Ešte nenačítané.' ?> Robí sa aj samo každé ráno.</span></form>
+<?php if (!empty($sy['nesparovane'])): ?><details style="margin-top:8px;font-size:12.5px"><summary class="muted" style="cursor:pointer">Neuhradené faktúry z CRM, ktoré sa v SuperFaktúre nenašli (<?= count($sy['nesparovane']) ?>)</summary><p class="muted"><?= e(implode(', ', $sy['nesparovane'])) ?></p></details><?php endif; ?>
+<?php endif; ?>
 <?php card_end(); }
 
 if (can('admin')) { $zoz = json_decode(nast('se_zoznamy', '[]'), true) ?: []; $cak = count(se_cakajuce(100000));
