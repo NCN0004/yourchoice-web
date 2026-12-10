@@ -44,7 +44,7 @@ $stav = fn(string $t, string $bg, string $c) => '<span class="chip" style="backg
 card_start('Napojenia'); ?>
 <div class="tw"><table><tr><th>Služba</th><th>Na čo slúži</th><th>Stav</th></tr>
 <tr><td><b>Formulár na nakac.sk</b></td><td>Objednávky z webu prídu do CRM samy ako „Nová“ a vytvorí sa úloha na potvrdenie.</td><td><?= $web ? $stav('funguje · z webu ' . $web, '#E3F2E8', '#22663E') : $stav('pripravené, čaká na web', '#FFF4DE', '#8A5A00') ?></td></tr>
-<tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?= nast('sf_firma') !== '' ? $stav('kľúč overený · vystavovanie sa pripravuje', '#E3F2E8', '#22663E') : (nast('sf_kluc') !== '' ? $stav('vyberte firmu', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')) ?></td></tr>
+<tr><td><b>SuperFaktúra</b></td><td>Vystavenie faktúry jedným klikom a nočné načítanie platieb.</td><td><?php $sy0 = json_decode(nast('sf_sync', '{}'), true) ?: []; echo !empty($sy0['ok']) ? $stav('funguje · platby sa načítavajú každé ráno', '#E3F2E8', '#22663E') : (nast('sf_kluc') !== '' ? $stav('kľúč uložený – kliknite „Načítať platby“', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')); ?></td></tr>
 <tr><td><b>SmartEmailing</b></td><td>Kontakty so súhlasom s novinkami sa posielajú do zoznamu na rozosielanie.</td><td><?= nast('se_zoznam') !== '' ? $stav('napojené' . (nast('se_auto') === '1' ? ' · automaticky' : ' · ručne'), '#E3F2E8', '#22663E') : (nast('se_kluc') !== '' ? $stav('vyberte zoznam', '#FFF4DE', '#8A5A00') : $stav('nenapojené', '#EEF0F1', '#55606A')) ?></td></tr>
 <tr><td><b>E-maily z crm@nakac.sk</b></td><td>Upozornenia a ranný prehľad na <?= e($komu) ?>.</td><td><?= $zap ? $stav('zapnuté', '#E3F2E8', '#22663E') : $stav('vypnuté', '#FFF4DE', '#8A5A00') ?></td></tr>
 </table></div>
@@ -60,7 +60,7 @@ if (can('admin')) { $fir = json_decode(nast('sf_firmy', '[]'), true) ?: [];
 <div style="align-self:flex-end"><button class="btn pri">Uložiť a overiť</button></div></form>
 <?php if (nast('sf_kluc') !== ''): $sy = json_decode(nast('sf_sync', '{}'), true) ?: []; ?>
 <form method="post" class="f" style="margin-top:12px;align-items:center"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_platby"><button class="btn">Načítať platby zo SuperFaktúry teraz</button>
-<span class="muted" style="font-size:12.5px"><?= $sy ? 'Naposledy ' . e(date('j. n. Y H:i', strtotime($sy['cas']))) . ' · spárovaných ' . (int)$sy['sparovane'] . ' faktúr · nenájdených ' . count($sy['nesparovane'] ?? []) : 'Ešte nenačítané.' ?> Robí sa aj samo každé ráno.</span></form>
+<span class="muted" style="font-size:12.5px"><?= $sy ? 'Naposledy ' . e(date('j. n. Y H:i', strtotime($sy['cas']))) . ' · spárovaných ' . (int)$sy['sparovane'] . ' faktúr · na kontrolu ' . (count($sy['nesparovane'] ?? []) + count($sy['bez_cisla'] ?? [])) . '.' : 'Ešte nenačítané.' ?> Robí sa aj samo každé ráno.</span></form>
 <?php $zl = function (array $r, string $nadpis, string $pozn) { if (!$r) return; echo '<details style="margin-top:8px;font-size:12.5px"><summary style="cursor:pointer">' . e($nadpis) . ' (' . count($r) . ')</summary><p class="muted" style="margin:6px 0">' . e($pozn) . '</p>';
   foreach ($r as $x) echo is_array($x) ? '<a class="db-li sm" href="' . url('objednavka', ['id' => $x['o']]) . '"><span class="t">' . e($x['k']) . '</span><span class="muted">' . e($x['t']) . '</span></a>' : '<div class="db-li sm"><span class="muted">' . e($x) . '</span></div>';
   echo '</details>'; };
