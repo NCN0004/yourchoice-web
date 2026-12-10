@@ -108,32 +108,6 @@ else echo '<p class="muted" style="margin:0">Všetci minuloroční klienti už o
 foreach (array_slice($oz, 0, 4) as $x) echo '<a class="db-li" href="' . url('klient', ['id' => $x['id']]) . '"><span><span class="t">' . e($x['nazov']) . '</span><span class="muted">' . e($x['pod']) . '</span></span><b>' . eur($x['s']) . '</b></a>';
 if (count($oz) > 4) echo '<a class="db-more" href="' . url('klienti') . '">+ ďalších ' . (count($oz) - 4) . '</a>';
 card_end(); echo '</div></div>'; endif; ?>
-<?php // ---------- 1f) Neuhradené faktúry – graf podľa toho, ako dlho sú po termíne ----------
-if (can('financie')) {
-  $nu = q("SELECT t.*, CASE WHEN t.termin IS NULL OR t.termin >= CURDATE() THEN 0 WHEN t.termin >= CURDATE() - INTERVAL 30 DAY THEN 1 WHEN t.termin >= CURDATE() - INTERVAL 90 DAY THEN 2 ELSE 3 END pas FROM (
-    SELECT f.cislo, f.suma_s_dph, g.id gid, g.nazov, o.id oid, COALESCE(f.splatnost, f.vystavena + INTERVAL 14 DAY, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) + INTERVAL 14 DAY) termin
-    FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zaplatena IS NULL AND f.cislo IS NOT NULL) t")->fetchAll();
-  $PAS = [['v splatnosti', '#9DB4D3'], ['1–30 dní po termíne', '#E9C46A'], ['31–90 dní po termíne', '#D99A3E'], ['viac ako 90 dní', '#8C5A2B']];
-  $pp = array_fill(0, 4, [0, 0.0]); $kl = [];
-  foreach ($nu as $x) { $pp[$x['pas']][0]++; $pp[$x['pas']][1] += (float)$x['suma_s_dph'];
-    $k = &$kl[$x['gid']]; $k['nazov'] = $x['nazov']; $k['gid'] = $x['gid']; $k['s'] = ($k['s'] ?? 0) + (float)$x['suma_s_dph']; $k['n'] = ($k['n'] ?? 0) + 1; $k['pas'] = max($k['pas'] ?? 0, (int)$x['pas']); $k['cisla'][] = $x['cislo']; unset($k); }
-  usort($kl, fn($a, $b) => $b['s'] <=> $a['s']);
-  $spoluN = array_sum(array_column($pp, 1)); $sy = json_decode(nast('sf_sync', '{}'), true) ?: [];
-  card_start('Neuhradené faktúry', btn('Zoznam', url('faktury', ['f' => 'neuhradene']) . '#vystavene'));
-  if (!$nu) echo '<p class="muted" style="margin:0">Všetky faktúry sú uhradené.</p>';
-  else {
-    echo '<div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px"><b style="font-size:22px;font-variant-numeric:tabular-nums">' . eur($spoluN) . '</b><span class="muted">s DPH · ' . count($nu) . ' ' . (count($nu) === 1 ? 'faktúra' : (count($nu) < 5 ? 'faktúry' : 'faktúr')) . ' od ' . count($kl) . ' klientov</span></div>';
-    echo '<div class="nu-stack">'; foreach ($pp as $i => [$n, $s]) if ($s > 0) echo '<i style="flex:' . round($s, 2) . ';background:' . $PAS[$i][1] . '" title="' . e($PAS[$i][0]) . ': ' . $n . ' · ' . eur($s) . '"></i>'; echo '</div>';
-    echo '<div class="nu-leg">'; foreach ($pp as $i => [$n, $s]) echo '<span><i style="background:' . $PAS[$i][1] . '"></i>' . e($PAS[$i][0]) . ' <b>' . eur($s) . '</b> <span class="muted">(' . $n . ')</span></span>'; echo '</div>';
-    $mx = max(1, $kl[0]['s']);
-    echo '<div class="nu-bars">';
-    foreach (array_slice($kl, 0, 12) as $x) echo '<a href="' . url('klient', ['id' => $x['gid']]) . '" title="' . e($x['nazov'] . ' · ' . implode(', ', $x['cisla'])) . '"><span class="t">' . e($x['nazov']) . '<span class="muted"> · ' . $x['n'] . ' ' . ($x['n'] === 1 ? 'faktúra' : ($x['n'] < 5 ? 'faktúry' : 'faktúr')) . '</span></span><span class="b"><i style="width:' . max(1.5, round($x['s'] / $mx * 100, 1)) . '%;background:' . $PAS[$x['pas']][1] . '"></i></span><b>' . eur($x['s']) . '</b></a>';
-    echo '</div>';
-    if (count($kl) > 12) echo '<a class="db-more" href="' . url('faktury', ['f' => 'neuhradene']) . '#vystavene">+ ďalších ' . (count($kl) - 12) . ' klientov</a>';
-    echo '<p class="muted" style="font-size:11.5px;margin:10px 0 0">Farba stĺpca = najstaršia neuhradená faktúra klienta. ' . ($sy ? 'Platby zo SuperFaktúry načítané ' . e(date('j. n. H:i', strtotime($sy['cas']))) . '.' : 'Platby zo SuperFaktúry sa zatiaľ nenačítali.') . '</p>';
-  }
-  card_end();
-} ?>
 <div class="cols"><div class="w2">
 <?php // ---------- 2) Posledné objednávky s dátumom ----------
 card_start('Posledné objednávky', btn('Všetky', url('objednavky')));
@@ -144,20 +118,29 @@ $kedy = function ($d) { $t = strtotime(date('Y-m-d', strtotime($d))); $dn = (int
 <?php if (!$o): ?><tr><td colspan="5" class="muted">Zatiaľ žiadne objednávky.</td></tr><?php endif; ?>
 </table></div><p class="muted" style="font-size:11.5px;margin:10px 0 0">Pri objednávkach zo starého importu nepoznáme presný dátum príchodu, preto je pri nich „import“. Nové objednávky majú dátum aj čas.</p><?php card_end(); ?>
 </div><div>
-<?php // ---------- 3) Nezaplatené viac ako 15 dní po termíne ----------
+<?php // ---------- 3) Neuhradené faktúry – súhrn podľa veku + 5 najväčších dlžníkov ----------
 if (can('financie')) {
   // termín úhrady: splatnosť; ak chýba, vystavenie + 14 dní; ak chýba aj to, dátum podujatia (pri časopise mesiac vydania) + 14 dní
-  $nf = q("SELECT * FROM (SELECT f.cislo, f.suma_s_dph, g.nazov, o.id oid,
-    COALESCE(f.splatnost, f.vystavena + INTERVAL 14 DAY, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) + INTERVAL 14 DAY) termin
-    FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zaplatena IS NULL) t
-    WHERE t.termin < CURDATE() - INTERVAL 15 DAY ORDER BY t.termin")->fetchAll();
-  card_start('Nezaplatené viac ako 15 dní', btn('Všetky', url('faktury', ['f' => 'neuhradene']) . '#vystavene'));
-  if ($nf) echo '<div class="db-alert"><b>' . count($nf) . '</b> ' . (count($nf) === 1 ? 'faktúra' : (count($nf) < 5 ? 'faktúry' : 'faktúr')) . ' · <b>' . eur(array_sum(array_column($nf, 'suma_s_dph'))) . '</b> s DPH</div>';
-  else echo '<p class="muted" style="margin:0">Nič nie je viac ako 15 dní po termíne. 👍</p>';
-  foreach (array_slice($nf, 0, 7) as $x) { $dn = (int)floor((time() - strtotime($x['termin'])) / 86400);
-    echo '<a class="db-li" href="' . url('objednavka', ['id' => $x['oid']]) . '"><span><span class="t">' . e($x['nazov']) . '</span><span class="muted">' . e($x['cislo'] ?: 'bez čísla') . ' · ' . $dn . ' dní po termíne</span></span><b>' . eur($x['suma_s_dph']) . '</b></a>'; }
-  if (count($nf) > 7) echo '<a class="db-more" href="' . url('faktury', ['f' => 'neuhradene']) . '#vystavene">+ ďalších ' . (count($nf) - 7) . '</a>';
-  echo '<p class="muted" style="font-size:11.5px;margin:10px 0 0">Kde faktúra nemá splatnosť, počítame 14 dní od podujatia.</p>';
+  $nu = q("SELECT t.*, DATEDIFF(CURDATE(), t.termin) dni, CASE WHEN t.termin IS NULL OR t.termin >= CURDATE() THEN 0 WHEN t.termin >= CURDATE() - INTERVAL 30 DAY THEN 1 WHEN t.termin >= CURDATE() - INTERVAL 90 DAY THEN 2 ELSE 3 END pas FROM (
+    SELECT f.cislo, f.suma_s_dph, g.id gid, g.nazov, COALESCE(f.splatnost, f.vystavena + INTERVAL 14 DAY, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) + INTERVAL 14 DAY) termin
+    FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zaplatena IS NULL AND f.cislo IS NOT NULL) t")->fetchAll();
+  $PAS = [['v splatnosti', '#9DB4D3'], ['do 30 dní po termíne', '#E9C46A'], ['31–90 dní', '#D99A3E'], ['nad 90 dní', '#8C5A2B']];
+  $pp = array_fill(0, 4, 0.0); $kl = [];
+  foreach ($nu as $x) { $pp[$x['pas']] += (float)$x['suma_s_dph'];
+    $k = &$kl[$x['gid']]; $k['nazov'] = $x['nazov']; $k['gid'] = $x['gid']; $k['s'] = ($k['s'] ?? 0) + (float)$x['suma_s_dph'];
+    if (!isset($k['pas']) || $x['pas'] > $k['pas']) { $k['pas'] = (int)$x['pas']; } $k['dni'] = max($k['dni'] ?? -99999, (int)$x['dni']); unset($k); }
+  usort($kl, fn($a, $b) => $b['s'] <=> $a['s']);
+  $e0 = fn($v) => number_format((float)$v, 0, ',', '&nbsp;') . '&nbsp;€';
+  card_start('Neuhradené faktúry', btn('Všetky', url('faktury', ['f' => 'neuhradene']) . '#vystavene'));
+  if (!$nu) echo '<p class="muted" style="margin:0">Všetky faktúry sú uhradené.</p>';
+  else {
+    $n = count($nu);
+    echo '<div class="nu-sum"><b>' . $e0(array_sum($pp)) . '</b><span class="muted">' . $n . ' ' . ($n === 1 ? 'faktúra' : ($n < 5 ? 'faktúry' : 'faktúr')) . ' · ' . count($kl) . ' ' . (count($kl) === 1 ? 'klient' : (count($kl) < 5 ? 'klienti' : 'klientov')) . '</span></div>';
+    echo '<div class="nu-stack">'; foreach ($pp as $i => $v) if ($v > 0) echo '<i style="flex:' . round($v, 2) . ';background:' . $PAS[$i][1] . '" title="' . e($PAS[$i][0]) . ': ' . eur($v) . '"></i>'; echo '</div>';
+    echo '<div class="nu-leg2">'; foreach ($pp as $i => $v) echo '<span><i style="background:' . $PAS[$i][1] . '"></i>' . e($PAS[$i][0]) . ' <b>' . $e0($v) . '</b></span>'; echo '</div>';
+    foreach (array_slice($kl, 0, 5) as $x) echo '<a class="db-li sm" href="' . url('klient', ['id' => $x['gid']]) . '"><span class="t"><i class="nu-dot" style="background:' . $PAS[$x['pas']][1] . '"></i>' . e($x['nazov']) . ' <span class="muted">' . ($x['dni'] > 0 ? $x['dni'] . ' dní' : 'v splatnosti') . '</span></span><b>' . $e0($x['s']) . '</b></a>';
+    if (count($kl) > 5) echo '<a class="db-more" href="' . url('faktury', ['f' => 'neuhradene']) . '#vystavene">+ ďalších ' . (count($kl) - 5) . ' klientov</a>';
+  }
   card_end();
 }
 // ---------- 4) Moje úlohy ----------
