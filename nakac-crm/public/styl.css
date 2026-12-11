@@ -203,3 +203,6 @@ tr.st-zaujem td{background:#FFFBEB!important;color:#713F12}.ok-x.zj{background:#
 .s3-ine{display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:13px;color:#475569}.s3-ine::before{background:linear-gradient(180deg,#F28C00,#C62828)}.s3-ine div{display:flex;align-items:center;gap:8px}.s3-ine b{color:#0F172A}.s3-ine small{color:#94A3B8}.s3-ine .ok-x{width:18px;height:18px;font-size:10px}
 .s3-zj .s3-k b,.s3-zj .s3-h{color:#A16207}
 .ok-x.zj{background:#EAB308;color:#3B2F00}.ob-link.zj-link{background:#EAB308!important;color:#3B2F00!important}.ob-link.zj-link:hover{background:#CA8A04!important}.s3-zj .s3-h i{background:#EAB308}
+.s3-ok::before,.s3-zj::before{display:none}
+.s3-ok{background:#F3F2FE;border-color:#D9D6FB}.s3-ok .s3-h,.s3-ok .s3-k b{color:#3C3489}.s3-ok .s3-h i{background:#3C3489}.s3-ok .s3-k{border-left-color:#DEDBFA}
+.s3-zj{background:#FFFBEB;border-color:#FDE68A}.s3-zj .s3-k{border-left-color:#F6E3A1}
