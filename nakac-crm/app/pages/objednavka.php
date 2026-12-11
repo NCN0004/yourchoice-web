@@ -140,7 +140,7 @@ $maDan = (bool)array_filter($fakt, fn($f) => $f['typ'] === 'danovy_doklad');
 $volba = $_GET['doklad'] ?? '';
 if (!isset(DOKLADY[$volba])) $volba = '';
 $posl = $fakt ? end($fakt) : null;
-$krok = $volba ? 2 : (!$fakt ? 1 : ($zalPlat && !$maDan ? 1 : (!$posl['odoslana'] && $posl['superfaktura_id'] && !$posl['zaplatena'] ? 3 : 4)));
+$krok = $volba ? 2 : (!$fakt ? 1 : ($zalPlat && !$maDan ? 1 : (!$posl['odoslana'] && $posl['superfaktura_id'] && !$posl['zaplatena'] && $posl['vystavena'] >= '2026-12-11' ? 3 : 4)));
 $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať klientovi', 4 => 'Úhrada'];
 ?>
 <section class="card" id="doklady"><div class="ch"><h2>Doklady – SuperFaktúra</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
@@ -153,11 +153,11 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 <span class="muted">· <?= eur($f['suma_s_dph']) ?> s DPH<?= $f['splatnost'] ? ' · splatná ' . datum($f['splatnost']) : '' ?></span></div>
 <div class="sf-chips">
 <?= $f['zaplatena'] ? '<span class="sf-c ok">zaplatená ' . datum($f['zaplatena']) . '</span>' : '<span class="sf-c ' . ($po ? 'po' : 'wa') . '">' . ($po ? 'po splatnosti' : 'čaká na úhradu') . '</span>' ?>
-<?= $f['typ'] !== 'danovy_doklad' ? ($f['odoslana'] ? '<span class="sf-c ok">odoslaná ' . date('j. n.', strtotime($f['odoslana'])) . '</span>' : '<span class="sf-c">zatiaľ neodoslaná</span>') : '' ?>
+<?= $f['typ'] !== 'danovy_doklad' && ($f['odoslana'] || $f['vystavena'] >= '2026-12-11') ? ($f['odoslana'] ? '<span class="sf-c ok">odoslaná ' . date('j. n.', strtotime($f['odoslana'])) . '</span>' : '<span class="sf-c">zatiaľ neodoslaná</span>') : '' ?>
 </div>
 <?php if (can('edit')): ?><div class="sf-act">
 <?php if ($pdf): ?><a class="btn sm" href="<?= e($pdf) ?>" target="_blank" rel="noopener">PDF</a><?php endif; ?>
-<?php if ($sfOn && $f['superfaktura_id']): ?><details class="sf-send"><summary class="btn sm<?= !$f['odoslana'] && !$f['zaplatena'] ? ' pri' : '' ?>"><?= $f['odoslana'] ? 'Odoslať znova' : 'Odoslať klientovi' ?></summary>
+<?php if ($sfOn && $f['superfaktura_id']): ?><details class="sf-send"><?php $nov = $f['vystavena'] >= '2026-12-11'; ?><summary class="btn sm<?= $nov && !$f['odoslana'] && !$f['zaplatena'] ? ' pri' : '' ?>"><?= $f['odoslana'] || !$nov ? 'Odoslať znova' : 'Odoslať klientovi' ?></summary>
 <form method="post" class="f" onsubmit="return confirm('Odoslať doklad <?= e(addslashes((string)$f['cislo'])) ?> na zadaný e-mail?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_odosli"><input type="hidden" name="fid" value="<?= $f['id'] ?>">
 <label class="fl w">E-mail klienta<input type="email" name="komu" required value="<?= e($kem ?: '') ?>"></label><button class="btn pri sm">Odoslať zo SuperFaktúry</button></form></details><?php endif; ?>
 <?php if (!$f['zaplatena']): ?><form method="post" class="sf-pay"><?= csrf_field() ?><input type="hidden" name="akcia" value="fakt_zaplatena"><input type="hidden" name="fid" value="<?= $f['id'] ?>"><input type="date" name="dna" value="<?= date('Y-m-d') ?>" aria-label="Dátum úhrady"><button class="btn sm">Uhradená</button></form><?php endif; ?>
