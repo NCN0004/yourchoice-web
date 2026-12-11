@@ -201,8 +201,8 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 </form>
 <?php endif; ?>
 <?php foreach ($fzr as $f): ?><div class="sf-doc" style="opacity:.65"><div class="sf-dh"><span class="sf-typ"><?= e(DOKLADY[$f['typ']] ?? 'Faktúra') ?></span><s><?= e($f['cislo']) ?></s><span class="muted">· <?= e($f['zrusena_dovod'] ?: 'nie je v SuperFaktúre') ?> · v CRM skrytá <?= datum(substr($f['zrusena'], 0, 10)) ?></span></div></div><?php endforeach; ?>
-<?php if (can('edit') && !in_array($o['stav'], ['zrusena','stornovana','nefakturovat'], true)): $vf = $fakt ? ' Zmena prebehne aj v SuperFaktúre (' . implode(', ', array_column($fakt, 'cislo')) . '): nezaplatená zálohová faktúra sa zmaže, k ostrej faktúre sa vystaví dobropis. Zaplatené doklady sa nemenia.' : ''; ?>
-<div class="sf-moz"><span class="muted">Faktúra sa robiť nebude?</span>
+<?php if (can('edit') && !in_array($o['stav'], ['stornovana','nefakturovat'], true)): $vf = $fakt ? ' Zmena prebehne aj v SuperFaktúre (' . implode(', ', array_column($fakt, 'cislo')) . '): nezaplatená zálohová faktúra sa zmaže, k ostrej faktúre sa vystaví dobropis. Zaplatené doklady sa nemenia.' : ''; ?>
+<div class="sf-moz"><span class="muted"><?= $o['stav'] === 'zrusena' ? 'Objednávka je zrušená – označte ju:' : 'Faktúra sa robiť nebude?' ?></span>
 <form method="post" onsubmit="return confirm('Objednávka sa nebude fakturovať?<?= e(addslashes($vf)) ?>')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="nefakturovat"><button class="ob-link nf-link">Nefakturovať</button></form>
 <form method="post" onsubmit="return confirm('Objednávka je stornovaná a faktúra sa k nej robiť nebude?<?= e(addslashes($vf)) ?>')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="stornovana"><button class="ob-link st-link">Stornovaná – nefakturovať</button></form></div>
 <?php elseif (can('edit') && in_array($o['stav'], ['stornovana','nefakturovat'], true)): ?>
