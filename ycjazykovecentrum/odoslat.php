@@ -44,7 +44,7 @@ if (!$stara && ($k === '' || !hash_equals(hash_hmac('sha256', (string) $ts, $k),
 $vek = time() - $ts;
 if ($vek < 5) spam_stop('vyplnené za ' . $vek . ' s (príliš rýchlo)');
 if ($vek > 86400) spam_stop('formulár otvorený viac ako deň');
-if (!$stara && (int) ($_POST['ix'] ?? 0) < 3) spam_stop('žiadne písanie ani klikanie');
+if (!$stara && (int) ($_POST['ix'] ?? 0) < 1) spam_stop('žiadne písanie ani klikanie');
 $vsetko = $meno . ' ' . $telefon . ' ' . $sprava;
 if (preg_match_all('~https?://|www\.|\.(ru|cn|xyz|top|click)\b~i', $vsetko) > 0) spam_stop('odkaz v správe');
 if (preg_match('~[\x{0400}-\x{04FF}\x{4E00}-\x{9FFF}\x{0E00}-\x{0E7F}\x{0600}-\x{06FF}]~u', $vsetko)) spam_stop('cudzie písmo');
