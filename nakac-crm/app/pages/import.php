@@ -120,7 +120,7 @@ if ($imp && is_file("$tmpdir/{$imp['tok']}.csv")) {
             $st = norm($g($r, 'stav')); $stav = 'zaplatena';
             if (isset(STAVY[$g($r, 'stav')])) $stav = $g($r, 'stav'); else foreach (STAVY as $sk => $sl) if ($st !== '' && str_starts_with(norm($sl), mb_substr($st, 0, 4))) $stav = $sk;
             $c = 'H-' . $pid . '-' . $org; $vyt = datum_in($g($r, 'datum_obj')) ?: (datum_in($g($r, 'datum')) ?: date('Y-m-d'));
-            q('INSERT INTO objednavka (cislo,organizacia_id,kontakt_id,podujatie_id,stav,zdroj,stanok,poznamka,vytvorene) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', [$c, $org, $kid, $pid, $stav, 'import', $g($r, 'stanok') ?: null, $g($r, 'poznamka') ?: null, $vyt . ' 12:00:00']);
+            q('INSERT INTO objednavka (cislo,organizacia_id,kontakt_id,podujatie_id,stav,zdroj,stanok,poznamka,vytvorene,prijata) VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', [$c, $org, $kid, $pid, $stav, 'import', $g($r, 'stanok') ?: null, $g($r, 'poznamka') ?: null, $vyt . ' 12:00:00', datum_in($g($r, 'datum_obj')) ?: null]);
             $orders[$key] = (int)db()->lastInsertId(); $stats['objednavky']++;
             if ($g($r, 'faktura') !== '' || $g($r, 'zaplatene_dna') !== '') $fakt[$orders[$key]] = [$g($r, 'faktura'), datum_in($g($r, 'zaplatene_dna')), $stav];
           }

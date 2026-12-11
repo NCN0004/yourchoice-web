@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 17;
+const DB_VERZIA = 18;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -114,6 +114,13 @@ function migruj(): void {
   }
   if ($v < 15) { // číslo časopisu: počet strán
     db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
+  }
+  if ($v < 18) { // skutočný dátum prijatia objednávky (pri importe z tabuľky sa doteraz dopĺňal dátum podujatia)
+    db()->exec("ALTER TABLE objednavka ADD COLUMN IF NOT EXISTS prijata DATE NULL");
+    db()->exec("UPDATE objednavka SET prijata=DATE(vytvorene) WHERE prijata IS NULL AND zdroj IN ('nakac','rucne')");
+    db()->exec("UPDATE objednavka o JOIN podujatie p ON p.id=o.podujatie_id SET o.prijata=DATE(o.vytvorene) WHERE o.prijata IS NULL AND o.zdroj='import' AND DATE(o.vytvorene)<>COALESCE(p.datum,'1900-01-01') AND DATE(o.vytvorene)<=CURDATE() AND TIME(o.vytvorene)<>'12:00:00'");
+    foreach (q("SELECT id, poznamka FROM objednavka WHERE poznamka LIKE '%formulára nakac.sk%'")->fetchAll() as $x) // „Objednávka z formulára nakac.sk 3. 12. 2026 …“ = deň, keď objednávka prišla
+      if (preg_match('~nakac\.sk\D{0,5}(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})~u', $x['poznamka'], $m) && checkdate((int)$m[2], (int)$m[1], (int)$m[3])) q('UPDATE objednavka SET prijata=? WHERE id=?', [sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]), $x['id']]);
   }
   if ($v < 17) { // faktúra zmazaná/stornovaná v SuperFaktúre + objednávka „stornovaná – nefakturuje sa“
     db()->exec("ALTER TABLE faktura ADD COLUMN IF NOT EXISTS zrusena DATETIME NULL, ADD COLUMN IF NOT EXISTS zrusena_dovod VARCHAR(60) NULL");
