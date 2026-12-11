@@ -609,8 +609,8 @@ function report_ak_treba(): void {
 // veľkosť inzerátu v stranách z názvu položky (napr. „plošná inzercia 1/2“, „Inzercia (0,5 str.)“, „celá“)
 function inzerat_strany(string $nazov, $velkost = null): ?float {
   $n = mb_strtolower($nazov);
+  if (preg_match('~\b1\s*/\s*(2|3|4|8)\b~u', $n, $m)) return 1 / (int)$m[1]; // „1/2 strany“ = pol strany (zlomok skôr ako „2 str“)
   if (preg_match('~(\d+(?:[.,]\d+)?)\s*str~u', $n, $m)) return (float)str_replace(',', '.', $m[1]);
-  if (preg_match('~\b1\s*/\s*(2|3|4|8)\b~u', $n, $m)) return 1 / (int)$m[1];
   if (preg_match('~dvojstr|2\s*strany~u', $n)) return 2.0;
   if (preg_match('~cel[áýé]|celostr|a4\b~u', $n)) return $velkost !== null && (float)$velkost > 1 && (float)$velkost <= 4 ? (float)$velkost : 1.0; // „celá“ × 3 strany (napr. VUT 3x A4)
   return $velkost !== null && (float)$velkost > 0 && (float)$velkost <= 4 ? (float)$velkost : null;
@@ -626,9 +626,10 @@ function inz_riadok(int $oid): array {
   foreach (q('SELECT nazov, mnozstvo, velkost_m2 FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetchAll() as $r) {
     $s = inzerat_strany((string)$r['nazov'], $r['velkost_m2']); if ($s === null) continue;
     $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
-    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . 'x ' : '') . $t;
+    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = [$ks, $t];
   }
-  return [implode(' + ', $f), $sp];
+  $viac = count($f) > 1; // „3x A4“, „1x A4 + 1x A4/2“, „A4/2“
+  return [implode(' + ', array_map(fn($x) => ($x[0] > 1 || $viac ? $x[0] . 'x ' : '') . $x[1], $f)), $sp];
 }
 function strany_text(float $s): string { $t = rtrim(rtrim(number_format($s, 2, ',', ' '), '0'), ','); return $t . ' ' . ($s == 1 ? 'strana' : (floor($s) != $s || ($s > 1 && $s < 5) ? 'strany' : 'strán')); }
 function druh_stitok(?string $skratka, ?string $farba): string {
