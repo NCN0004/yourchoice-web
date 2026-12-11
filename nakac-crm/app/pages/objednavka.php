@@ -145,6 +145,7 @@ $posl = $fakt ? end($fakt) : null;
 $krok = $volba ? 2 : (!$fakt ? 1 : ($zalPlat && !$maDan ? 1 : (!$posl['odoslana'] && $posl['superfaktura_id'] && !$posl['zaplatena'] && $posl['vystavena'] >= '2026-12-11' ? 3 : 4)));
 $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať klientovi', 4 => 'Úhrada'];
 ?>
+<?php if ($o['balik_id']): $bk = q('SELECT * FROM balik WHERE id=?', [$o['balik_id']])->fetch(); ?><section class="card" style="background:#EEF3FB;border-color:#C9D7EE"><b>Táto objednávka je súčasťou hromadnej objednávky <?= e($bk['cislo']) ?></b> – <?= e($bk['nazov']) ?>. Faktúra sa robí za celý balík naraz. <a class="btn pri sm" href="<?= url('balik', ['id' => $bk['id']]) ?>">Otvoriť hromadnú objednávku</a></section><?php endif; ?>
 <section class="card" id="doklady"><div class="ch"><h2>Doklady – SuperFaktúra</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
 <div class="sf-steps"><?php foreach ($KR as $n => $t): ?><span class="<?= $n === $krok ? 'on' : ($n < $krok ? 'done' : '') ?>"><b><?= $n < $krok ? '✓' : $n ?></b><?= $t ?></span><?php endforeach; ?></div>
 
@@ -169,7 +170,7 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 
 <?php if ($o['stav'] === 'nefakturovat'): ?><p class="sf-empty" style="background:#FDEBD3;color:#8A4B08">Objednávka sa nefakturuje.</p><?php endif; ?>
 <?php if ($o['stav'] === 'stornovana'): ?><p class="sf-empty" style="background:#F8F4FE;color:#5B3A92">Objednávka je stornovaná – faktúra sa k nej nerobí.</p><?php endif; ?>
-<?php if (can('edit') && !$volba && !in_array($o['stav'], ['zrusena','stornovana','nefakturovat'], true)): ?>
+<?php if (can('edit') && !$volba && !$o['balik_id'] && !in_array($o['stav'], ['zrusena','stornovana','nefakturovat'], true)): ?>
 <?php if ($zalPlat && !$maDan): ?>
 <div class="sf-next"><b>Záloha je zaplatená.</b> Ďalší krok: vystavte daňový doklad k prijatej platbe (zákonná povinnosť do 15 dní od prijatia platby).
 <a class="btn pri sm" href="<?= url('objednavka', ['id' => $id, 'doklad' => 'danovy_doklad']) ?>#doklady">Vystaviť daňový doklad</a></div>

@@ -6,6 +6,7 @@ app/pages/klient.php
 app/pages/klienti.php
 app/pages/objednavka.php
 app/pages/objednavky.php
+app/pages/balik.php
 app/pages/odhlasenie.php
 app/pages/podujatia.php
 app/pages/podujatie.php
