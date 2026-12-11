@@ -65,6 +65,14 @@ echo '<div class="tabs" style="margin:0"><a href="' . $u(['stav' => '']) . '" cl
 foreach (STAVY as $k => $t) echo '<a href="' . $u(['stav' => $k]) . '" class="' . ($stav === $k ? 'on' : '') . '">' . e($t) . ' ' . (int)($cnt[$k] ?? 0) . '</a>';
 echo '</div>' . ($korg ? ' <span class="chip">klient: ' . e((string)q('SELECT nazov FROM organizacia WHERE id=?', [$korg])->fetchColumn()) . '</span>' : '') . ($pod || $pj || $korg ? ' <a href="' . url('objednavky') . '" class="muted" style="font-size:12.5px">× zrušiť filter</a>' : '') . '</div></div>';
 if ($navrhy): ?><details class="bal-navrh"><summary><b><?= count($navrhy) ?> klientov má viac objednávok naraz</b> – pravdepodobne je to jedna hromadná objednávka (napr. viac miest Kam na vysokú). Kliknite „Vybrať, ktoré spojiť“, zaškrtnite objednávky a spojte ich do jednej faktúry.</summary>
+<?php // súhrn nad tabuľkou: platné objednávky, predbežný záujem, nefakturované a stornované – počet, strany inzercie, suma bez DPH
+$sum = ['platne' => [0, 0.0, 0.0], 'zaujem' => [0, 0.0, 0.0], 'nefakturovat' => [0, 0.0, 0.0], 'storno' => [0, 0.0, 0.0]];
+foreach ($rows as $x) { if (isset($x['_balik'])) continue;
+  $k = $x['stav'] === 'zaujem' ? 'zaujem' : ($x['stav'] === 'nefakturovat' ? 'nefakturovat' : (in_array($x['stav'], ['stornovana','zrusena'], true) ? 'storno' : 'platne'));
+  $sum[$k][0]++; $sum[$k][1] += (float)$x['suma']; if ($casop && stripos((string)$x['pod'], 'Kam po strednej') === 0) $sum[$k][2] += inz_riadok((int)$x['id'])[1]; }
+$st = fn($v) => rtrim(rtrim(number_format($v, 1, ',', ' '), '0'), ',');
+$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#1D4ED8', '#DCEBFF'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
+<div class="sumar"><?php foreach ($sum as $k => [$n, $eur, $str]): if (!$n && $k !== 'platne') continue; ?><div class="sumar-b" style="background:<?= $SL[$k][2] ?>;color:<?= $SL[$k][1] ?>"><span><?= $SL[$k][0] ?></span><b><?= $n ?></b><?php if ($casop): ?><b><?= $st($str) ?> <small>strán</small></b><?php endif; ?><?php if (can('financie')): ?><b><?= eur($eur) ?> <small>bez DPH</small></b><?php endif; ?></div><?php endforeach; ?></div>
 <div class="tw"><table class="tb-husto"><?php foreach ($navrhy as $n): ?><tr><td><b><?= e($n['org']) ?></b></td><td><?= e($n['projekt']) ?> <?= e($n['rocnik']) ?></td><td><?= (int)$n['n'] ?> miest: <span class="muted"><?= e(mb_strimwidth($n['miesta'], 0, 90, '…')) ?></span></td><td class="r"><?= eur($n['suma']) ?></td>
 <td><a class="ob-link fa-link" href="<?= url('objednavky', ['org' => $n['organizacia_id'], 'stav' => 'potvrdena']) ?>">Vybrať, ktoré spojiť</a></td></tr><?php endforeach; ?></table></div></details>
 <?php endif; card_start(); ?>
