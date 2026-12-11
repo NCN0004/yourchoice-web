@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 20;
+const DB_VERZIA = 21;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -114,6 +114,10 @@ function migruj(): void {
   }
   if ($v < 15) { // číslo časopisu: počet strán
     db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
+  }
+  if ($v < 21) { // „Záujem / rezervácia“ – nerráta sa do tržieb, kým klient nepošle objednávku
+    db()->exec("ALTER TABLE objednavka MODIFY stav ENUM('nova','potvrdena','fakturovana','zaujem','zaplatena','zrusena','stornovana','nefakturovat') NOT NULL DEFAULT 'nova'");
+    try { db()->exec("CREATE OR REPLACE VIEW vysledok_podujatia AS SELECT p.id, p.nazov, p.rocnik, p.projekt_id, p.kapacita, COALESCE(pr.prijmy,0) AS prijmy, COALESCE(n.naklady,0) AS naklady, COALESCE(pr.prijmy,0) - COALESCE(n.naklady,0) AS zisk, COALESCE(pr.predane,0) AS predane FROM podujatie p LEFT JOIN (SELECT o.podujatie_id, COUNT(DISTINCT o.id) predane, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) prijmy FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.stav NOT IN ('zrusena','stornovana','zaujem') GROUP BY o.podujatie_id) pr ON pr.podujatie_id=p.id LEFT JOIN (SELECT podujatie_id, SUM(cena_bez_dph) naklady FROM naklad WHERE plan=0 GROUP BY podujatie_id) n ON n.podujatie_id=p.id"); } catch (Throwable $e) { error_log('CRM view: ' . $e->getMessage()); }
   }
   if ($v < 20) { // hromadná objednávka (balík miest): jedna objednávka klienta na viac podujatí, jedna faktúra
     db()->exec("CREATE TABLE IF NOT EXISTS balik (id INT AUTO_INCREMENT PRIMARY KEY, cislo VARCHAR(20) NULL, organizacia_id INT NOT NULL, nazov VARCHAR(190) NOT NULL, vytvorene DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_slovak_ci");
@@ -511,7 +515,7 @@ function report_data(): array {
   $sumaObj = "(SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka_polozka op WHERE op.objednavka_id=o.id)";
   $k = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=?", [$r])->fetch();
   $nf = q("SELECT COUNT(*) n, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL AND zrusena IS NULL AND typ<>'danovy_doklad'")->fetch();
-  $tyzden = (float)q("SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana') AND o.vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
+  $tyzden = (float)q("SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana','zaujem') AND o.vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
   $proj = [];
   foreach (q("SELECT id, nazov, skratka, farba FROM projekt ORDER BY id")->fetchAll() as $pr) {
     // najbližšie podujatie / číslo časopisu (časopis: mesiac z názvu, napr. 01/2027)
@@ -520,16 +524,16 @@ function report_data(): array {
     if (!$dalsie) continue; // projekt bez naplánovanej aktivity (napr. JobSpoT po veľtrhu) sa v reporte nezobrazí
     $akt = [];
     foreach ($dalsie as $d) {
-      $v = q("SELECT v.prijmy, v.naklady, v.zisk, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) kto,
-        (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) m2,
+      $v = q("SELECT v.prijmy, v.naklady, v.zisk, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) kto,
+        (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) m2,
         (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove,
-        (SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana') AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove_suma
+        (SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana','zaujem') AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove_suma
         FROM vysledok_podujatia v WHERE v.id=?", [$d['id']])->fetch();
       $vlani = null;
       if ($d['mesto'] && $d['druh'] === 'podujatie') { [$y] = explode('/', $d['rocnik']);
         $vid = q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? ORDER BY datum DESC LIMIT 1", [$pr['id'], $d['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2)])->fetchColumn();
-        if ($vid) $vlani = q("SELECT v.prijmy, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) kto,
-          (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) m2 FROM vysledok_podujatia v WHERE v.id=?", [$vid])->fetch(); }
+        if ($vid) $vlani = q("SELECT v.prijmy, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) kto,
+          (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) m2 FROM vysledok_podujatia v WHERE v.id=?", [$vid])->fetch(); }
       $akt[] = $d + ['v' => $v, 'vlani' => $vlani];
     }
     $rok = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady, COUNT(*) n FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=? AND p.projekt_id=?", [$r, $pr['id']])->fetch();

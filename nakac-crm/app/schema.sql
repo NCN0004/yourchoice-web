@@ -110,7 +110,7 @@ CREATE TABLE objednavka (
   organizacia_id INT NOT NULL,
   kontakt_id INT NULL,
   podujatie_id INT NOT NULL,
-  stav ENUM('nova','potvrdena','fakturovana','zaplatena','zrusena','stornovana','nefakturovat') NOT NULL DEFAULT 'nova',
+  stav ENUM('nova','potvrdena','fakturovana','zaplatena','zrusena','stornovana','nefakturovat','zaujem') NOT NULL DEFAULT 'nova',
   zdroj ENUM('nakac','rucne','import') NOT NULL DEFAULT 'rucne',
   stanok VARCHAR(40) NULL,
   poznamka TEXT NULL,

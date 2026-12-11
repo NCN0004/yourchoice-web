@@ -13,8 +13,8 @@ $FARBA = ['pod' => '#2E7D4F', 'cas' => '#2F6FB0', 'uz' => '#C26A12', 'ul' => '#1
 $pol = [];
 if (!$ja) {
   foreach (q("SELECT * FROM (SELECT p.*, pr.skratka, pr.farba, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) kedy,
-      (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana')) obj,
-      (SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana')) trzby
+      (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) obj,
+      (SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')) trzby
       FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id) t WHERE t.kedy BETWEEN ? AND ?", [$od, $do])->fetchAll() as $p) {
     $cas = $p['druh'] === 'cislo_casopisu' || $p['skratka'] === 'KPS';
     $pol[] = ['d' => $p['kedy'], 'k' => $cas ? 'cas' : 'pod', 'tag' => [$p['skratka'], $p['farba']], 'url' => url('podujatie', ['id' => $p['id']]),

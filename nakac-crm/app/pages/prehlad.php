@@ -1,6 +1,6 @@
 <?php
 $r = rocnik_aktualny();
-$trzby = (float)q("SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.stav NOT IN ('zrusena','stornovana') AND p.rocnik=?", [$r])->fetchColumn();
+$trzby = (float)q("SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.stav NOT IN ('zrusena','stornovana','zaujem') AND p.rocnik=?", [$r])->fetchColumn();
 $naklady = (float)q("SELECT COALESCE(SUM(n.cena_bez_dph),0) FROM naklad n JOIN podujatie p ON p.id=n.podujatie_id WHERE n.plan=0 AND p.rocnik=?", [$r])->fetchColumn();
 $nove = q("SELECT COUNT(*) FROM objednavka WHERE zdroj<>'import' AND vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
 $nezapl = q("SELECT COUNT(*) c, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL AND zrusena IS NULL AND typ<>'danovy_doklad' AND cislo IS NOT NULL")->fetch();
@@ -22,7 +22,7 @@ $rk = q("SELECT DISTINCT rocnik FROM podujatie WHERE rocnik <= ? ORDER BY rocnik
 $rk = array_reverse($rk); $rMin = $rk[count($rk) - 2] ?? null;
 $hist = [];
 foreach (q("SELECT pr.id, p.rocnik, COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) s, COUNT(DISTINCT o.id) n
-  FROM projekt pr JOIN podujatie p ON p.projekt_id=pr.id JOIN objednavka o ON o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana')
+  FROM projekt pr JOIN podujatie p ON p.projekt_id=pr.id JOIN objednavka o ON o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana','zaujem')
   LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id GROUP BY pr.id, p.rocnik")->fetchAll() as $x) $hist[$x['id']][$x['rocnik']] = $x;
 $proj = q("SELECT id, nazov projekt, farba FROM projekt WHERE aktivny=1 ORDER BY id")->fetchAll();
 $riadky = [];
@@ -57,7 +57,7 @@ card_start('Ako stoja projekty · ' . $r, '<span class="muted" style="font-size:
 // párujeme podujatia medzi ročníkmi podľa názvu bez roku (napr. „Kam na vysokú Nitra 2026“ ↔ „… 2027“, „Kam po strednej 09/2025“ ↔ „09/2026“)
 $kluc = fn($n) => trim(preg_replace(['~(\d{2})/\d{4}~', '~\b(19|20)\d{2}\b~', '~\s+~'], ['$1', '', ' '], (string)$n));
 $ev2 = q("SELECT p.nazov, p.rocnik, pr.nazov projekt, COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) s FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id
-  LEFT JOIN objednavka o ON o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana') LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE p.rocnik IN (?, ?) GROUP BY p.id", [$r, (string)$rMin])->fetchAll();
+  LEFT JOIN objednavka o ON o.podujatie_id=p.id AND o.stav NOT IN ('zrusena','stornovana','zaujem') LEFT JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE p.rocnik IN (?, ?) GROUP BY p.id", [$r, (string)$rMin])->fetchAll();
 $tento = []; $minuly = [];
 foreach ($ev2 as $x) { $kk = $x['projekt'] . '|' . $kluc($x['nazov']); if ($x['rocnik'] === $r) $tento[$kk] = ($tento[$kk] ?? 0) + $x['s']; else $minuly[$kk] = ($minuly[$kk] ?? 0) + $x['s']; }
 $caka = 0; $cakaN = 0; foreach ($minuly as $kk => $v) if ($v > 0 && empty($tento[$kk])) { $caka += $v; $cakaN++; }
@@ -71,8 +71,8 @@ card_end();
 // ---------- 1d) Noví klienti ----------
 $fam = "IF(g.nadradena_id IS NOT NULL AND g.samostatne=0, g.nadradena_id, g.id)";
 $nk = q("SELECT k.id, k.nazov, SUM(t.s) s FROM (SELECT $fam kid, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) s FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id
-  JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=? JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.stav NOT IN ('zrusena','stornovana') GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid
-  WHERE NOT EXISTS (SELECT 1 FROM objednavka o2 JOIN organizacia g ON g.id=o2.organizacia_id JOIN podujatie p2 ON p2.id=o2.podujatie_id WHERE $fam=t.kid AND o2.stav NOT IN ('zrusena','stornovana') AND p2.rocnik < ?)
+  JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=? JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.stav NOT IN ('zrusena','stornovana','zaujem') GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid
+  WHERE NOT EXISTS (SELECT 1 FROM objednavka o2 JOIN organizacia g ON g.id=o2.organizacia_id JOIN podujatie p2 ON p2.id=o2.podujatie_id WHERE $fam=t.kid AND o2.stav NOT IN ('zrusena','stornovana','zaujem') AND p2.rocnik < ?)
   GROUP BY k.id ORDER BY s DESC", [$r, $r])->fetchAll();
 card_start('Noví klienti · ' . $r);
 echo '<div class="db-big">' . count($nk) . ' <span class="muted" style="font-size:13px;font-weight:400">' . (count($nk) === 1 ? 'nový klient' : (count($nk) >= 2 && count($nk) <= 4 ? 'noví klienti' : 'nových klientov')) . ' · ' . eur(array_sum(array_column($nk, 's'))) . '</span></div>';
@@ -82,7 +82,7 @@ card_end(); echo '</div></div>';
 // ---------- 1e) Najväčší klienti + Oplatí sa ozvať ----------
 $top = q("SELECT k.id, k.nazov, SUM(t.s) s, COUNT(*) n FROM (SELECT IF(g.nadradena_id IS NOT NULL AND g.samostatne=0, g.nadradena_id, g.id) kid, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) s
   FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=? JOIN objednavka_polozka op ON op.objednavka_id=o.id
-  WHERE o.stav NOT IN ('zrusena','stornovana') GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid GROUP BY k.id ORDER BY s DESC LIMIT 10", [$r])->fetchAll();
+  WHERE o.stav NOT IN ('zrusena','stornovana','zaujem') GROUP BY o.id) t JOIN organizacia k ON k.id=t.kid GROUP BY k.id ORDER BY s DESC LIMIT 10", [$r])->fetchAll();
 echo '<div class="cols db-top">';
 echo '<div>'; card_start('Najväčší klienti · ' . $r, btn('Všetci', url('klienti')));
 $mxT = max(1, ...array_map(fn($x) => (float)$x['s'], $top ?: [['s' => 1]]));
@@ -96,10 +96,10 @@ if ($top) {
 card_end(); echo '</div><div>';
 // ---------- 1b) Oplatí sa ozvať: minulý ročník objednali, tento ešte nie ----------
 $oz = $rMin ? q("SELECT g.id, g.nazov, SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) s, MAX(p.nazov) pod
-  FROM organizacia g JOIN objednavka o ON o.organizacia_id=g.id AND o.stav NOT IN ('zrusena','stornovana') JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=?
+  FROM organizacia g JOIN objednavka o ON o.organizacia_id=g.id AND o.stav NOT IN ('zrusena','stornovana','zaujem') JOIN podujatie p ON p.id=o.podujatie_id AND p.rocnik=?
   JOIN objednavka_polozka op ON op.objednavka_id=o.id
-  WHERE NOT EXISTS (SELECT 1 FROM objednavka o2 JOIN podujatie p2 ON p2.id=o2.podujatie_id WHERE o2.organizacia_id=g.id AND o2.stav NOT IN ('zrusena','stornovana') AND p2.rocnik=?)
-    AND NOT (g.nadradena_id IS NOT NULL AND g.samostatne=0 AND EXISTS (SELECT 1 FROM objednavka o3 JOIN podujatie p3 ON p3.id=o3.podujatie_id WHERE o3.organizacia_id=g.nadradena_id AND o3.stav NOT IN ('zrusena','stornovana') AND p3.rocnik=?))
+  WHERE NOT EXISTS (SELECT 1 FROM objednavka o2 JOIN podujatie p2 ON p2.id=o2.podujatie_id WHERE o2.organizacia_id=g.id AND o2.stav NOT IN ('zrusena','stornovana','zaujem') AND p2.rocnik=?)
+    AND NOT (g.nadradena_id IS NOT NULL AND g.samostatne=0 AND EXISTS (SELECT 1 FROM objednavka o3 JOIN podujatie p3 ON p3.id=o3.podujatie_id WHERE o3.organizacia_id=g.nadradena_id AND o3.stav NOT IN ('zrusena','stornovana','zaujem') AND p3.rocnik=?))
   GROUP BY g.id HAVING s > 0 ORDER BY s DESC", [$rMin, $r, $r])->fetchAll() : [];
 card_start('Oplatí sa ozvať', btn('Všetci', url('klienti')));
 echo '<p class="muted" style="margin:-4px 0 10px;font-size:12.5px">Objednali v ' . e((string)$rMin) . ', v ' . e($r) . ' zatiaľ nie.</p>';
