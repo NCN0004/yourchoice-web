@@ -178,3 +178,4 @@ tr.st-preskrt td:not(:last-child),tr.st-preskrt td:not(:last-child) a{text-decor
 .ok-x.nf{background:#F28C00;color:#000}
 tr.st-cerv td{background:#FDECEC!important}tr.st-zlt td{background:#FFF8D9!important}
 .sf-moz{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}.sf-moz form{margin:0}
+.zmen{display:inline-block;vertical-align:middle;margin-left:6px}.zmen summary{cursor:pointer;color:var(--mut);font-size:12px;text-decoration:underline;list-style:none}.zmen summary::-webkit-details-marker{display:none}.zmen[open] summary{color:var(--ink)}.zmen>div{display:inline-flex;gap:6px;margin-left:6px;vertical-align:middle}.zmen form{margin:0}
