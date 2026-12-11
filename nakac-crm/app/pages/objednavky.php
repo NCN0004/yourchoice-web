@@ -74,7 +74,7 @@ foreach ($rows as $x) { if (isset($x['_balik'])) continue;
   $k = $x['stav'] === 'zaujem' ? 'zaujem' : ($x['stav'] === 'nefakturovat' ? 'nefakturovat' : (in_array($x['stav'], ['stornovana','zrusena'], true) ? 'storno' : 'platne'));
   $sum[$k][0]++; $sum[$k][1] += (float)$x['suma']; if ($casop && stripos((string)$x['pod'], 'Kam po strednej') === 0) $sum[$k][2] += inz_riadok((int)$x['id'])[1]; }
 $st = fn($v) => rtrim(rtrim(number_format($v, 1, ',', ' '), '0'), ',');
-$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#1D4ED8', '#DCEBFF'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
+$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#0F766E', '#CCFBF1'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
 <?php $trz = $casop && $pod ? 'Tržby čísla' : 'Tržby'; $kp = fn($l, $v, $c = '') => '<div class="kp"><span>' . $l . '</span><b' . ($c ? ' style="color:' . $c . '"' : '') . '>' . $v . '</b></div>'; ?>
 <?php $kap = $pod ? (int)q('SELECT pocet_stran FROM podujatie WHERE id=?', [$pod])->fetchColumn() : 0; ?>
 <div class="sum3">

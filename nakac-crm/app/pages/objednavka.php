@@ -168,7 +168,7 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 </div>
 <?php endforeach; ?>
 
-<?php if ($o['stav'] === 'zaujem'): ?><p class="sf-empty" style="background:#DCEBFF;color:#1D4ED8">Predbežný záujem – klient ešte neposlal objednávku, do tržieb sa nerátá. <form method="post" style="display:inline"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="potvrdena"><button class="ob-link fa-link">Prišla objednávka</button></form></p><?php endif; ?>
+<?php if ($o['stav'] === 'zaujem'): ?><p class="sf-empty" style="background:#CCFBF1;color:#0F766E">Predbežný záujem – klient ešte neposlal objednávku, do tržieb sa nerátá. <form method="post" style="display:inline"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="potvrdena"><button class="ob-link fa-link">Prišla objednávka</button></form></p><?php endif; ?>
 <?php if ($o['stav'] === 'nefakturovat'): ?><p class="sf-empty" style="background:#FDEBD3;color:#8A4B08">Objednávka sa nefakturuje.</p><?php endif; ?>
 <?php if ($o['stav'] === 'stornovana'): ?><p class="sf-empty" style="background:#F8F4FE;color:#5B3A92">Objednávka je stornovaná – faktúra sa k nej nerobí.</p><?php endif; ?>
 <?php if (can('edit') && !$volba && !$o['balik_id'] && !in_array($o['stav'], ['zrusena','stornovana','nefakturovat','zaujem'], true)): ?>
