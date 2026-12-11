@@ -333,6 +333,37 @@ function sf_nacitaj_platby(): array {
   nast_uloz('sf_sync', json_encode($v, JSON_UNESCAPED_UNICODE)); nast_uloz('sf_sync_ts', (string)time());
   return $v;
 }
+// objednávka sa nebude fakturovať → rovnaká zmena aj v SuperFaktúre:
+// nezaplatená zálohová faktúra sa zmaže (nie je to účtovný doklad), k ostrej faktúre / daňovému dokladu sa vystaví dobropis (storno doklad);
+// zaplatené doklady sa nemenia automaticky (treba vrátiť peniaze) – len upozorníme
+function sf_zrus_doklady(int $oid): array {
+  $ok = []; $nie = [];
+  if (nast('sf_kluc') === '') return ['ok' => [], 'nie' => ['SuperFaktúra nie je napojená – doklady treba zrušiť ručne.']];
+  foreach (q('SELECT * FROM faktura WHERE objednavka_id=? AND zrusena IS NULL ORDER BY id DESC', [$oid])->fetchAll() as $f) {
+    $c = (string)$f['cislo'];
+    if (!$f['superfaktura_id']) { $nie[] = $c . ' nie je prepojená so SuperFaktúrou – zrušte ju tam ručne'; continue; }
+    if ($f['zaplatena']) { $nie[] = $c . ' je zaplatená – v SuperFaktúre som ju nemenil (treba vrátiť peniaze a vystaviť dobropis ručne)'; continue; }
+    $id = (int)$f['superfaktura_id'];
+    if ($f['typ'] === 'zalohova') {
+      $r = sf_api('GET', 'invoices/delete/' . $id);
+      if ($r['ok']) { q("UPDATE faktura SET zrusena=NOW(), zrusena_dovod='zmazaná v SuperFaktúre (z CRM)' WHERE id=?", [$f['id']]); $ok[] = 'zálohová faktúra ' . $c . ' zmazaná'; log_akcia('objednavka', $oid, 'zálohová faktúra zmazaná v SuperFaktúre', $c); }
+      else $nie[] = $c . ': SuperFaktúra ju nezmazala (' . ($r['chyba'] ?: $r['kod']) . ')';
+      continue;
+    }
+    $v = sf_api('GET', 'invoices/view/' . $id . '.json');
+    $inv = $v['data']['Invoice'] ?? null; $pol = $v['data']['InvoiceItem'] ?? []; $kl = $v['data']['Client'] ?? [];
+    if (!$v['ok'] || !$inv) { $nie[] = $c . ': nepodarilo sa načítať zo SuperFaktúry'; continue; }
+    $items = [];
+    foreach ($pol as $x) $items[] = array_filter(['name' => $x['name'] ?? '', 'description' => $x['description'] ?? null, 'quantity' => -1 * (float)($x['quantity'] ?? 1), 'unit' => $x['unit'] ?? null, 'unit_price' => (float)($x['unit_price'] ?? 0), 'tax' => (float)($x['tax'] ?? 0), 'discount' => (float)($x['discount'] ?? 0)], fn($y) => $y !== null && $y !== '');
+    $cli = array_filter(['name' => $kl['name'] ?? null, 'ico' => $kl['ico'] ?? null, 'dic' => $kl['dic'] ?? null, 'ic_dph' => $kl['ic_dph'] ?? null, 'address' => $kl['address'] ?? null, 'city' => $kl['city'] ?? null, 'zip' => $kl['zip'] ?? null, 'country_iso_id' => $kl['country_iso_id'] ?? null, 'email' => $kl['email'] ?? null], fn($y) => $y !== null && $y !== '');
+    $r = sf_api('POST', 'invoices/create', ['Invoice' => ['type' => 'cancel', 'parent_id' => $id, 'name' => 'Dobropis k faktúre ' . $c, 'created' => date('Y-m-d'), 'delivery' => date('Y-m-d'), 'comment' => 'Storno objednávky v CRM'], 'InvoiceItem' => $items, 'Client' => $cli]);
+    $d = $r['data']['data']['Invoice'] ?? null;
+    if ($r['ok'] && $d) { $dc = (string)($d['invoice_no_formatted'] ?? ''); q('UPDATE faktura SET zrusena=NOW(), zrusena_dovod=? WHERE id=?', ['stornovaná v SuperFaktúre (' . $dc . ')', $f['id']]); $ok[] = 'k faktúre ' . $c . ' vystavený dobropis ' . $dc; log_akcia('objednavka', $oid, 'dobropis vystavený v SuperFaktúre', $c . ' → ' . $dc); }
+    else $nie[] = $c . ': SuperFaktúra dobropis nevystavila (' . ($r['chyba'] ?: $r['kod']) . ')';
+  }
+  return ['ok' => $ok, 'nie' => $nie];
+}
+function sf_zrus_sprava(array $r): string { return ($r['ok'] ? ' SuperFaktúra: ' . implode(', ', $r['ok']) . '.' : '') . ($r['nie'] ? ' POZOR: ' . implode('; ', $r['nie']) . '.' : ''); }
 // každú hodinu: platby zo SuperFaktúry sa načítajú samy (po odoslaní stránky, nikoho nezdrží)
 function sf_auto_hodina(): void {
   if (nast('sf_kluc') === '' || time() - (int)nast('sf_sync_ts', '0') < 3600) return;
