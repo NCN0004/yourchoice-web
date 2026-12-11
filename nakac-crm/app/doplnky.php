@@ -42,7 +42,7 @@ function migruj(): void {
     $ids = q("SELECT DISTINCT o.id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zrusena IS NULL AND $kde")->fetchAll(PDO::FETCH_COLUMN);
     $a = q("UPDATE faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id SET f.zaplatena=COALESCE(f.splatnost,f.vystavena,p.datum,CONCAT($rok,'-12-31')) WHERE $kde")->rowCount();
     $b = 0;
-    foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana','zaplatena')", [$oid])->rowCount();
+    foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana','nefakturovat','zaplatena')", [$oid])->rowCount();
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie faktúr',?)", ["nulové a 2025 faktúry → uhradené: $a, objednávky → zaplatená: $b"]);
   }
   if ($v < 7) { // objednávky z roku 2025 bez faktúry = zaplatené
@@ -328,7 +328,7 @@ function sf_nacitaj_platby(): array {
     $obj[$oid] = 1;
   }
   foreach ($vratit as $f) { q('UPDATE faktura SET zrusena=NULL, zrusena_dovod=NULL WHERE id=?', [$f['id']]); q("UPDATE objednavka SET stav='fakturovana' WHERE id=? AND stav='potvrdena'", [$f['objednavka_id']]); log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra je znova v SuperFaktúre', (string)$f['cislo']); $obj[(int)$f['objednavka_id']] = 1; }
-  foreach (array_keys($obj) as $oid) if (q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zrusena IS NULL', [$oid])->fetchColumn() && !q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana')", [$oid]);
+  foreach (array_keys($obj) as $oid) if (q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zrusena IS NULL', [$oid])->fetchColumn() && !q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana','nefakturovat')", [$oid]);
   $v = ['ok' => true, 'skryte' => $skryte, 'vratene' => count($vratit), 'poistka' => $poistka && $zmiz ? count($zmiz) : 0, 'v_sf' => count($sf), 'sparovane' => $sparovane, 'uhradene' => $uhradene, 'nesparovane' => $nesparovane, 'bez_cisla' => $bezCisla, 'cas' => date('Y-m-d H:i')];
   nast_uloz('sf_sync', json_encode($v, JSON_UNESCAPED_UNICODE)); nast_uloz('sf_sync_ts', (string)time());
   return $v;

@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'sf_platby') { $r = sf_nacitaj_platby(); flash($r['ok'] ? 'Údaje zo SuperFaktúry načítané – novo uhradených ' . $r['uhradene'] . ', skrytých (zmazané v SuperFaktúre) ' . $r['skryte'] . ($r['poistka'] ? ' · POZOR: ' . $r['poistka'] . ' faktúr chýba v SuperFaktúre naraz, preto som nič neskryl – skontrolujte to' : '') . '.' : $r['chyba']); }
   if ($a === 'zaplatena') {
     $f = q('SELECT * FROM faktura WHERE id=?', [(int)post('fid')])->fetch();
-    if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [post('dna') ?: date('Y-m-d'), $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$f['objednavka_id']])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana')", [$f['objednavka_id']]); log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra uhradená', (string)$f['cislo']); flash('Označené ako uhradené.'); }
+    if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [post('dna') ?: date('Y-m-d'), $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$f['objednavka_id']])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana','nefakturovat')", [$f['objednavka_id']]); log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra uhradená', (string)$f['cislo']); flash('Označené ako uhradené.'); }
   }
   go('faktury', array_filter(['f' => $_GET['f'] ?? '', 'projekt' => $_GET['projekt'] ?? '', 'pod' => $_GET['pod'] ?? '']));
 }
