@@ -628,8 +628,8 @@ function inz_riadok(int $oid): array {
     $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
     $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = [$ks, $t];
   }
-  $viac = count($f) > 1; // „3x A4“, „1x A4 + 1x A4/2“, „A4/2“
-  return [implode(' + ', array_map(fn($x) => ($x[0] > 1 || $viac ? $x[0] . 'x ' : '') . $x[1], $f)), $sp];
+  // vždy s počtom: „1x A4“, „3x A4“, „1x A4 + 1x A4/2“
+  return [implode(' + ', array_map(fn($x) => $x[0] . 'x ' . $x[1], $f)), $sp];
 }
 function strany_text(float $s): string { $t = rtrim(rtrim(number_format($s, 2, ',', ' '), '0'), ','); return $t . ' ' . ($s == 1 ? 'strana' : (floor($s) != $s || ($s > 1 && $s < 5) ? 'strany' : 'strán')); }
 function druh_stitok(?string $skratka, ?string $farba): string {
