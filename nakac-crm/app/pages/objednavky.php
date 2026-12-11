@@ -74,7 +74,7 @@ foreach ($rows as $x) { if (isset($x['_balik'])) continue;
   $k = $x['stav'] === 'zaujem' ? 'zaujem' : ($x['stav'] === 'nefakturovat' ? 'nefakturovat' : (in_array($x['stav'], ['stornovana','zrusena'], true) ? 'storno' : 'platne'));
   $sum[$k][0]++; $sum[$k][1] += (float)$x['suma']; if ($casop && stripos((string)$x['pod'], 'Kam po strednej') === 0) $sum[$k][2] += inz_riadok((int)$x['id'])[1]; }
 $st = fn($v) => rtrim(rtrim(number_format($v, 1, ',', ' '), '0'), ',');
-$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#A67C00', '#FBEFC5'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
+$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#EAB308', '#FEF3C7'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
 <?php $trz = $casop && $pod ? 'Tržby čísla' : 'Tržby'; $kp = fn($l, $v, $c = '') => '<div class="kp"><span>' . $l . '</span><b' . ($c ? ' style="color:' . $c . '"' : '') . '>' . $v . '</b></div>'; ?>
 <div class="sum3">
 <div class="s3 s3-ok"><div class="s3-h"><i></i>Potvrdené</div><div class="s3-r">
@@ -87,7 +87,6 @@ $SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['
 <?php if ($casop): ?><div class="s3-k"><b><?= $st($sum['zaujem'][2]) ?></b><span>Potenciálny počet strán</span></div><?php endif; ?>
 <?php if (can('financie')): ?><div class="s3-k s3-big"><b><?= eur($sum['zaujem'][1]) ?></b><span>Potenciálne tržby · bez DPH</span></div><?php endif; ?>
 </div></div><?php endif; ?>
-</div><?php endif; ?>
 <?php if ($sum['nefakturovat'][0] || $sum['storno'][0]): ?><div class="s3 s3-ine"><?php if ($sum['nefakturovat'][0]): ?><div><span class="ok-x nf">✕</span>Nefakturuje sa <b><?= $sum['nefakturovat'][0] ?></b><?= can('financie') ? '<small>' . eur($sum['nefakturovat'][1]) . '</small>' : '' ?></div><?php endif; ?><?php if ($sum['storno'][0]): ?><div><span class="ok-x x">✕</span>Stornované <b><?= $sum['storno'][0] ?></b><?= can('financie') ? '<small>' . eur($sum['storno'][1]) . '</small>' : '' ?></div><?php endif; ?></div><?php endif; ?>
 </div>
 <div class="tw"><table class="tb-husto"><tr><?php if (can('edit')): ?><th title="Označte objednávky, ktoré patria do jednej faktúry"></th><?php endif; ?><th>Podujatie / aktivita</th><th>Číslo</th><th>Klient</th><?php if ($casop): ?><th>Inzercia</th><?php endif; ?><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Zdroj</th><th>Stav</th><th>Prijatá</th><?php if (can('edit')): ?><th>Urobiť faktúru alebo nefakturovať</th><?php endif; ?></tr>
