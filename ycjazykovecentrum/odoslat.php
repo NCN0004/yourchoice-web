@@ -24,6 +24,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['stav'])) {
 	echo 'mail(): ' . (function_exists('mail') ? 'dostupná' : 'NEDOSTUPNÁ') . ' · sendmail: ' . ini_get('sendmail_path') . "\n";
 	exit;
 }
+// JEDNORAZOVÝ test doručovania (11. 12. 2026) – po použití sa zamkne a kód sa odstráni
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['test'] ?? '') === 'd148f7497eca941c') {
+	header('Content-Type: text/plain; charset=UTF-8');
+	$zamok = dirname(__DIR__) . '/dopyty/test-dorucenia.lock';
+	if (is_file($zamok)) exit('test už bol použitý');
+	@file_put_contents($zamok, date('c'));
+	$od = 'info@ycjazykovecentrum.sk';
+	$h = "From: =?UTF-8?B?" . base64_encode('Web YC jazykové centrum') . "?= <$od>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+	foreach (['igor.holeczy1@gmail.com', 'info@ycjazykovecentrum.sk'] as $kam) {
+		$ok = mail($kam, '=?UTF-8?B?' . base64_encode('TEST doručenia z webu ycjazykovecentrum.sk → ' . $kam) . '?=', "Skúšobná správa z webu ycjazykovecentrum.sk (kontrola doručovania), prosím ignorovať.\nCiel: $kam\nČas: " . date('d.m.Y H:i:s') . "\n", $h, '-f' . $od);
+		echo "$kam: " . ($ok ? 'odovzdané na odoslanie' : 'ZLYHALO') . "\n";
+	}
+	exit;
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 
 function pole($n) { return trim(strip_tags((string) ($_POST[$n] ?? ''))); }
