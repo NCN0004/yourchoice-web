@@ -620,6 +620,16 @@ function inzerat_format(float $s): string {
   if ($s >= 2 && floor($s) == $s) return (int)$s . 'x A4';
   return rtrim(rtrim(number_format($s, 2, ',', ''), '0'), ',') . ' str.';
 }
+// formát a počet strán inzercie jednej objednávky časopisu (napr. „2x A4“, 2.0)
+function inz_riadok(int $oid): array {
+  $f = []; $sp = 0.0;
+  foreach (q('SELECT nazov, mnozstvo, velkost_m2 FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetchAll() as $r) {
+    $s = inzerat_strany((string)$r['nazov'], $r['velkost_m2']); if ($s === null) continue;
+    $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
+    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . 'x ' : '') . $t;
+  }
+  return [implode(' + ', $f), $sp];
+}
 function strany_text(float $s): string { $t = rtrim(rtrim(number_format($s, 2, ',', ' '), '0'), ','); return $t . ' ' . ($s == 1 ? 'strana' : (floor($s) != $s || ($s > 1 && $s < 5) ? 'strany' : 'strán')); }
 function druh_stitok(?string $skratka, ?string $farba): string {
   $t = ['KNV' => 'Výstava', 'JS' => 'Veľtrh práce', 'KPS' => 'Časopis', 'ID' => 'Interview Day', 'KNS' => 'Výstava'][$skratka ?? ''] ?? ($skratka ?? '');

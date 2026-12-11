@@ -40,15 +40,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   go('podujatie', ['id' => $id, 'tab' => post('tab') ?: (in_array($a, ['naklad','zmaz_naklad','zaplatene'], true) ? 'naklady' : '')]);
 }
 // inzercia jednej objednávky: formát (A4, A4/2 …) a počet strán
-function inz_riadok(int $oid): array {
-  $f = []; $sp = 0.0;
-  foreach (q('SELECT nazov, mnozstvo, velkost_m2 FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetchAll() as $r) {
-    $s = inzerat_strany((string)$r['nazov'], $r['velkost_m2']); if ($s === null) continue;
-    $ks = max(1, (int)round((float)$r['mnozstvo'])); $sp += $s * $ks;
-    $t = inzerat_format($s) . (mb_stripos($r['nazov'], 'profil') !== false ? ' profil' : ''); $f[] = ($ks > 1 ? $ks . 'x ' : '') . $t;
-  }
-  return [implode(' + ', $f), $sp];
-}
 $v = q('SELECT * FROM vysledok_podujatia WHERE id=?', [$id])->fetch();
 $plan = (float)q('SELECT COALESCE(SUM(cena_bez_dph),0) FROM naklad WHERE podujatie_id=? AND plan=1', [$id])->fetchColumn();
 $vyst = q("SELECT o.id,o.cislo,o.stav,o.stanok,g.nazov,g.pocet_vystavovatelov, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma,
