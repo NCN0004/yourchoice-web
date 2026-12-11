@@ -37,7 +37,7 @@ function uloha_zoznam(array $x): string {
   $riadky = []; $spolu = 0; $ost = 0; $id = (int)$x['id'];
   if (($z['auto'] ?? '') === 'nezaplatene') {
     $f = q("SELECT f.cislo, f.suma_s_dph, f.splatnost, g.nazov, o.id oid, p.nazov pod FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id
-      WHERE f.zaplatena IS NULL AND f.cislo IS NOT NULL ORDER BY g.nazov, f.cislo")->fetchAll();
+      WHERE f.zaplatena IS NULL AND f.zrusena IS NULL AND f.typ<>'danovy_doklad' AND f.cislo IS NOT NULL ORDER BY g.nazov, f.cislo")->fetchAll();
     $spolu = $ost = count($f);
     foreach ($f as $r) $riadky[] = '<a class="zl" href="' . url('objednavka', ['id' => $r['oid']]) . '"><span><span class="zt">' . e($r['nazov']) . '</span><span class="zm">' . e($r['cislo']) . ' · ' . e($r['pod']) . '</span></span><b>' . eur($r['suma_s_dph']) . '</b></a>';
     $pozn = 'Klik na riadok otvorí objednávku – tam je tlačidlo „Označiť ako zaplatenú“. Zaplatená faktúra zo zoznamu sama zmizne.';

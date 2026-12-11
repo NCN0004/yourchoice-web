@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($a === 'fakt_zaplatena' && $id) {
     $f = q('SELECT * FROM faktura WHERE id=? AND objednavka_id=?', [(int)post('fid'), $id])->fetch();
     $dna = preg_match('~^\d{4}-\d{2}-\d{2}$~', post('dna')) ? post('dna') : date('Y-m-d');
-    if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [$dna, $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$id])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$id]); log_akcia('objednavka', $id, 'faktúra uhradená', (string)$f['cislo'] . ' · ' . datum($dna)); flash('Faktúra ' . $f['cislo'] . ' označená ako zaplatená.'); }
+    if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [$dna, $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$id])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana')", [$id]); log_akcia('objednavka', $id, 'faktúra uhradená', (string)$f['cislo'] . ' · ' . datum($dna)); flash('Faktúra ' . $f['cislo'] . ' označená ako zaplatená.'); }
   }
   if ($a === 'sf_vystav' && $id) {
     $r = sf_vystav($id, post('typ'), post('splatnost'), post('dodanie'), post('pozn'));
@@ -94,7 +94,8 @@ $kid = $o['kontakt_id'] ?: (int)q('SELECT id FROM kontakt WHERE organizacia_id=?
 $k = $kid ? q('SELECT * FROM kontakt WHERE id=?', [$kid])->fetch() : null;
 $kem = q("SELECT hodnota FROM kontakt_udaj WHERE organizacia_id=? AND druh='email' ORDER BY kontakt_id<=>? DESC, id LIMIT 1", [$o['organizacia_id'], $kid ?: null])->fetchColumn();
 $ktel = q("SELECT hodnota FROM kontakt_udaj WHERE organizacia_id=? AND druh='telefon' ORDER BY kontakt_id<=>? DESC, id LIMIT 1", [$o['organizacia_id'], $kid ?: null])->fetchColumn();
-$fakt = q('SELECT * FROM faktura WHERE objednavka_id=? ORDER BY id', [$id])->fetchAll();
+$fakt = q('SELECT * FROM faktura WHERE objednavka_id=? AND zrusena IS NULL ORDER BY id', [$id])->fetchAll();
+$fzr = q('SELECT * FROM faktura WHERE objednavka_id=? AND zrusena IS NOT NULL ORDER BY id', [$id])->fetchAll();
 $hist = q("SELECT a.*, u.meno FROM aktivita a LEFT JOIN pouzivatel u ON u.id=a.pouzivatel_id WHERE a.objekt='objednavka' AND a.objekt_id=? ORDER BY a.cas DESC", [$id])->fetchAll();
 $bez = 0; $dph = 0; foreach ($pol as $x) { $s = $x['mnozstvo'] * $x['cena_bez_dph'] * (1 - $x['zlava_pct'] / 100); $bez += $s; $dph += round($s * $x['sadzba_dph'] / 100, 2); }
 $ini = function ($n) { $w = preg_split('~[\s,.\-–()]+~u', preg_replace('~\b(s\.?\s?r\.?\s?o|a\.?\s?s|spol|v|vo|na|a|z|s)\b\.?~iu', '', $n), -1, PREG_SPLIT_NO_EMPTY); return mb_strtoupper(mb_substr($w[0] ?? $n, 0, 1) . mb_substr($w[1] ?? '', 0, 1)); };
@@ -105,8 +106,8 @@ $kroky = ['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakt
 <?php $n = 0; foreach ($kroky as $sk => $st): $n++; $done = $ix !== false && $n - 1 < $ix; $now = $o['stav'] === $sk; ?>
 <form method="post" class="ob-st<?= $done ? ' done' : '' ?><?= $now ? ' now' : '' ?>"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="<?= $sk ?>"><button <?= can('edit') && !$now ? '' : 'disabled' ?> title="<?= $now ? 'Aktuálny stav' : 'Zmeniť stav na ' . $st ?>"><span class="ob-n"><?= $done ? '✓' : $n ?></span><?= $st ?></button></form>
 <?php if ($n < 4): ?><span class="ob-line<?= $done ? ' done' : '' ?>"></span><?php endif; endforeach; ?>
-<span class="ob-meta"><?php if ($o['stav'] === 'zrusena'): ?><?= chip('zrusena') ?> <?php endif; ?>vytvorená <?= datum($o['vytvorene']) ?> · zdroj: <?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'web nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?>
-<?php if (can('edit') && $o['stav'] !== 'zrusena'): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Zrušiť objednávku?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="zrusena"><button class="ob-link">zrušiť objednávku</button></form><?php endif; ?><?php if (can('admin')): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Natrvalo zmazať objednávku aj s položkami a faktúrami? Nedá sa to vrátiť.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_obj"><button class="ob-link">zmazať</button></form><?php endif; ?></span>
+<span class="ob-meta"><?php if (in_array($o['stav'], ['zrusena','stornovana'], true)): ?><?= chip($o['stav']) ?> <?php endif; ?>vytvorená <?= datum($o['vytvorene']) ?> · zdroj: <?= e(['import' => 'import z tabuľky', 'rucne' => 'zadaná ručne', 'nakac' => 'web nakac.sk'][$o['zdroj']] ?? $o['zdroj']) ?>
+<?php if (can('edit') && $o['stav'] !== 'zrusena'): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Zrušiť objednávku?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="zrusena"><button class="ob-link">zrušiť objednávku</button></form><?php endif; ?><?php if (can('edit') && !$fakt && in_array($o['stav'], ['nova','potvrdena'], true)): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Objednávka je stornovaná a faktúra sa k nej robiť nebude?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="stornovana"><button class="ob-link st-link">stornovaná – nefakturovať</button></form><?php elseif (can('edit') && $o['stav'] === 'stornovana'): ?> · <form method="post" style="display:inline"><?= csrf_field() ?><input type="hidden" name="akcia" value="stav"><input type="hidden" name="stav" value="potvrdena"><button class="ob-link">vrátiť na fakturáciu</button></form><?php endif; ?><?php if (can('admin')): ?> · <form method="post" style="display:inline" onsubmit="return confirm('Natrvalo zmazať objednávku aj s položkami a faktúrami? Nedá sa to vrátiť.')"><?= csrf_field() ?><input type="hidden" name="akcia" value="zmaz_obj"><button class="ob-link">zmazať</button></form><?php endif; ?></span>
 </div>
 
 <div class="ob-top">
@@ -165,7 +166,8 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 </div>
 <?php endforeach; ?>
 
-<?php if (can('edit') && !$volba && $o['stav'] !== 'zrusena'): ?>
+<?php if ($o['stav'] === 'stornovana'): ?><p class="sf-empty" style="background:#F8F4FE;color:#5B3A92">Objednávka je stornovaná – faktúra sa k nej nerobí.</p><?php endif; ?>
+<?php if (can('edit') && !$volba && !in_array($o['stav'], ['zrusena','stornovana'], true)): ?>
 <?php if ($zalPlat && !$maDan): ?>
 <div class="sf-next"><b>Záloha je zaplatená.</b> Ďalší krok: vystavte daňový doklad k prijatej platbe (zákonná povinnosť do 15 dní od prijatia platby).
 <a class="btn pri sm" href="<?= url('objednavka', ['id' => $id, 'doklad' => 'danovy_doklad']) ?>#doklady">Vystaviť daňový doklad</a></div>
@@ -196,6 +198,7 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 <span class="muted" style="font-size:12px">Doklad sa vystaví v SuperFaktúre. Klientovi sa nič neodošle, kým nekliknete „Odoslať klientovi“.</span></div>
 </form>
 <?php endif; ?>
+<?php foreach ($fzr as $f): ?><div class="sf-doc" style="opacity:.65"><div class="sf-dh"><span class="sf-typ"><?= e(DOKLADY[$f['typ']] ?? 'Faktúra') ?></span><s><?= e($f['cislo']) ?></s><span class="muted">· <?= e($f['zrusena_dovod'] ?: 'nie je v SuperFaktúre') ?> · v CRM skrytá <?= datum(substr($f['zrusena'], 0, 10)) ?></span></div></div><?php endforeach; ?>
 <details class="sf-help"><summary>Postup pre Luciu</summary><ol>
 <li><b>Zálohová faktúra</b> – bežne pri každej objednávke. Skontrolujte odberateľa a sumu, vystavte a odošlite klientovi.</li>
 <li><b>Daňový doklad k prijatej platbe</b> – keď klient zálohu zaplatí (CRM to zistí zo SuperFaktúry do hodiny a ukáže zelený pruh). Vystavte ho do 15 dní od platby a pošlite klientovi.</li>

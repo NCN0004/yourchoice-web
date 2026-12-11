@@ -11,7 +11,7 @@ $org = q("SELECT g.id, g.nazov, g.typ, g.mesto, g.ico, g.nadradena_id, g.samosta
  FROM organizacia g WHERE g.typ<>'stredna_skola'")->fetchAll(PDO::FETCH_UNIQUE);
 $st = q("SELECT o.organizacia_id oid, p.rocnik, pr.skratka, pr.farba, p.nazov, p.datum, p.id pid,
  COALESCE((SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id),0) suma
- FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE o.stav<>'zrusena'")->fetchAll();
+ FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE o.stav NOT IN ('zrusena','stornovana')")->fetchAll();
 foreach ($org as &$g) $g += ['obj' => 0, 'trzby' => 0, 'trzby_cur' => 0, 'roky' => [], 'proj' => [], 'last' => null];
 unset($g);
 foreach ($st as $s) {

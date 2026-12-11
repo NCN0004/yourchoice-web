@@ -76,7 +76,7 @@ if (!$id) {
 }
 $ro = can('edit') ? '' : ' disabled';
 $o = q("SELECT o.*, p.nazov pod, p.rocnik, p.datum, pr.skratka, pr.farba, pr.nazov projekt, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma, (SELECT GROUP_CONCAT(nazov SEPARATOR ', ') FROM objednavka_polozka WHERE objednavka_id=o.id) pol FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE o.organizacia_id=? ORDER BY p.rocnik DESC, p.datum DESC, o.id DESC", [$id])->fetchAll();
-$cur = rocnik_aktualny(); $ok = array_filter($o, fn($x) => $x['stav'] !== 'zrusena');
+$cur = rocnik_aktualny(); $ok = array_filter($o, fn($x) => !in_array($x['stav'], ['zrusena','stornovana'], true));
 $spolu = array_sum(array_column($ok, 'suma')); $tento = array_sum(array_map(fn($x) => $x['rocnik'] === $cur ? (float)$x['suma'] : 0, $ok));
 $zapl = count(array_filter($ok, fn($x) => $x['stav'] === 'zaplatena')); $rokyK = array_unique(array_column($ok, 'rocnik')); sort($rokyK);
 [$cy] = explode('/', $cur); $roky5 = []; for ($y = (int)$cy - 4; $y <= (int)$cy; $y++) $roky5[] = $y . '/' . substr((string)($y + 1), 2);
@@ -84,8 +84,8 @@ $projO = []; foreach ($o as $x) $projO[$x['skratka']] = $x['projekt'];
 $rocO = array_values(array_unique(array_column($o, 'rocnik')));
 $kontakty = q('SELECT * FROM kontakt WHERE organizacia_id=? ORDER BY id', [$id])->fetchAll();
 $parent = $g['nadradena_id'] ? q('SELECT id,nazov FROM organizacia WHERE id=?', [$g['nadradena_id']])->fetch() : null;
-$deti = q("SELECT g.id, g.nazov, g.samostatne, COALESCE((SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.organizacia_id=g.id AND o.stav<>'zrusena'),0) trzby,
-  (SELECT GROUP_CONCAT(DISTINCT p.rocnik) FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=g.id AND o.stav<>'zrusena') roky FROM organizacia g WHERE g.nadradena_id=? ORDER BY trzby DESC, g.nazov", [$id])->fetchAll();
+$deti = q("SELECT g.id, g.nazov, g.samostatne, COALESCE((SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.organizacia_id=g.id AND o.stav NOT IN ('zrusena','stornovana')),0) trzby,
+  (SELECT GROUP_CONCAT(DISTINCT p.rocnik) FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.organizacia_id=g.id AND o.stav NOT IN ('zrusena','stornovana')) roky FROM organizacia g WHERE g.nadradena_id=? ORDER BY trzby DESC, g.nazov", [$id])->fetchAll();
 $AV = ['vysoka_skola' => ['#E6EEF9', '#24508A'], 'fakulta' => ['#EEEDFE', '#3C3489'], 'firma' => ['#FBF1DC', '#7A5410'], 'institucia' => ['#E3F2E8', '#22663E'], 'ina' => ['#EEF0F1', '#55606A'], 'stredna_skola' => ['#EEF0F1', '#55606A']];
 [$abg, $afg] = $AV[$g['typ']] ?? $AV['ina'];
 $ini = function ($n) { $w = preg_split('~[\s,.\-–()]+~u', preg_replace('~\b(s\.?\s?r\.?\s?o|a\.?\s?s|spol|v|vo|na|a|z|s)\b\.?~iu', '', $n), -1, PREG_SPLIT_NO_EMPTY); return mb_strtoupper(mb_substr($w[0] ?? $n, 0, 1) . mb_substr($w[1] ?? '', 0, 1)); };
@@ -155,7 +155,7 @@ layout_top($g['nazov'], 'klienti', '<a href="' . url('klienti') . '">Klienti</a>
 <?php if (count($projO) > 1): ?><select id="kc-p" style="width:auto;height:30px"><option value="">všetky projekty</option><?php foreach ($projO as $sk => $pn) echo '<option value="' . e($sk) . '">' . e($pn) . '</option>'; ?></select><?php endif; ?></div></div>
 <div class="tw" style="margin:0"><table class="kc-t"><tr><th>Podujatie / aktivita</th><th>Položky</th><?php if (can('financie')): ?><th class="r">Bez DPH</th><?php endif; ?><th>Stav</th></tr>
 <?php $lastR = null; foreach ($o as $x): if ($x['rocnik'] !== $lastR): $lastR = $x['rocnik']; ?><tr class="kc-g" data-g="<?= e($lastR) ?>"><td colspan="2"><b>Ročník <?= e($lastR) ?></b> <span class="muted kc-gn"></span></td><?php if (can('financie')): ?><td class="r kc-gs"></td><?php endif; ?><td></td></tr><?php endif; ?>
-<tr class="kc-row" data-r="<?= e($x['rocnik']) ?>" data-p="<?= e($x['skratka']) ?>" data-s="<?= $x['stav'] === 'zrusena' ? 0 : (float)$x['suma'] ?>"><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="font-weight:500"><?= e(preg_replace(['~^Kam na vysokú ~u', '~^Kam po strednej ~u', '~^JobSpoT ~u', '~^Interview Day ~u'], '', $x['pod'])) ?></a><?php if ($x['datum']): ?> <span class="muted" style="font-size:11.5px"><?= datum($x['datum']) ?></span><?php endif; ?></td>
+<tr class="kc-row" data-r="<?= e($x['rocnik']) ?>" data-p="<?= e($x['skratka']) ?>" data-s="<?= in_array($x['stav'], ['zrusena','stornovana'], true) ? 0 : (float)$x['suma'] ?>"><td style="white-space:nowrap"><?= druh_stitok($x['skratka'], $x['farba']) ?> <a href="<?= url('objednavka', ['id' => $x['id']]) ?>" style="font-weight:500"><?= e(preg_replace(['~^Kam na vysokú ~u', '~^Kam po strednej ~u', '~^JobSpoT ~u', '~^Interview Day ~u'], '', $x['pod'])) ?></a><?php if ($x['datum']): ?> <span class="muted" style="font-size:11.5px"><?= datum($x['datum']) ?></span><?php endif; ?></td>
 <td class="kc-pol" title="<?= e($x['pol']) ?>"><?= e($x['pol']) ?></td><?php if (can('financie')): ?><td class="r" style="font-variant-numeric:tabular-nums"><?= eur($x['suma']) ?></td><?php endif; ?><td><?= chip($x['stav']) ?></td></tr>
 <?php endforeach; if (!$o): ?><tr><td colspan="4" class="muted" style="padding:16px">Zatiaľ žiadne objednávky. <a href="<?= url('objednavka', ['org' => $id]) ?>">Pridať prvú</a></td></tr><?php endif; ?>
 <?php if ($o && can('financie')): ?><tr class="kc-sum"><td colspan="2">Spolu <span id="kc-sn"></span></td><td class="r" id="kc-ss"></td><td></td></tr><?php endif; ?></table></div></section>

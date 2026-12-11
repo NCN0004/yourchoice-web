@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 16;
+const DB_VERZIA = 17;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -39,10 +39,10 @@ function migruj(): void {
   if ($v < 6) { // faktúry: nulové (okrem budúcich podujatí) a celý rok 2025 = uhradené
     $rok = "COALESCE(YEAR(p.datum), CAST(RIGHT(TRIM(p.nazov),4) AS UNSIGNED))";
     $kde = "f.zaplatena IS NULL AND (($rok = 2025) OR (COALESCE(f.suma_s_dph,0) = 0 AND COALESCE(p.datum, CONCAT($rok,'-06-30')) <= CURDATE()))";
-    $ids = q("SELECT DISTINCT o.id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id WHERE $kde")->fetchAll(PDO::FETCH_COLUMN);
+    $ids = q("SELECT DISTINCT o.id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zrusena IS NULL AND $kde")->fetchAll(PDO::FETCH_COLUMN);
     $a = q("UPDATE faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN podujatie p ON p.id=o.podujatie_id SET f.zaplatena=COALESCE(f.splatnost,f.vystavena,p.datum,CONCAT($rok,'-12-31')) WHERE $kde")->rowCount();
     $b = 0;
-    foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','zaplatena')", [$oid])->rowCount();
+    foreach ($ids as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) $b += q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana','zaplatena')", [$oid])->rowCount();
     q("INSERT INTO aktivita (objekt,objekt_id,akcia,detail) VALUES ('system',0,'upratanie faktúr',?)", ["nulové a 2025 faktúry → uhradené: $a, objednávky → zaplatená: $b"]);
   }
   if ($v < 7) { // objednávky z roku 2025 bez faktúry = zaplatené
@@ -115,6 +115,10 @@ function migruj(): void {
   if ($v < 15) { // číslo časopisu: počet strán
     db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
   }
+  if ($v < 17) { // faktúra zmazaná/stornovaná v SuperFaktúre + objednávka „stornovaná – nefakturuje sa“
+    db()->exec("ALTER TABLE faktura ADD COLUMN IF NOT EXISTS zrusena DATETIME NULL, ADD COLUMN IF NOT EXISTS zrusena_dovod VARCHAR(60) NULL");
+    db()->exec("ALTER TABLE objednavka MODIFY stav ENUM('nova','potvrdena','fakturovana','zaplatena','zrusena','stornovana') NOT NULL DEFAULT 'nova'");
+  }
   if ($v < 16) { // doklady zo SuperFaktúry: druh dokladu, odkaz na PDF, odoslanie klientovi, väzba daňového dokladu na zálohovú
     db()->exec("ALTER TABLE faktura ADD COLUMN IF NOT EXISTS typ VARCHAR(20) NOT NULL DEFAULT 'faktura', ADD COLUMN IF NOT EXISTS sf_token VARCHAR(64) NULL, ADD COLUMN IF NOT EXISTS odoslana DATETIME NULL, ADD COLUMN IF NOT EXISTS zaloha_id INT NULL");
     db()->exec("UPDATE faktura SET typ='zalohova' WHERE cislo LIKE 'ZAL%'");
@@ -132,7 +136,7 @@ function ulohy_generuj(): void {
   $_SESSION['ulohy_gen'] = time();
   // vybavené automatické úlohy sa uzavrú samy
   q("UPDATE uloha u JOIN objednavka o ON o.id=u.objednavka_id SET u.hotovo=NOW() WHERE u.hotovo IS NULL AND u.kluc LIKE 'potvrdit-%' AND o.stav<>'nova'");
-  q("UPDATE uloha u JOIN faktura f ON u.kluc=CONCAT('upomienka-', f.id) SET u.hotovo=NOW() WHERE u.hotovo IS NULL AND f.zaplatena IS NOT NULL");
+  q("UPDATE uloha u JOIN faktura f ON u.kluc=CONCAT('upomienka-', f.id) SET u.hotovo=NOW() WHERE u.hotovo IS NULL AND (f.zaplatena IS NOT NULL OR f.zrusena IS NOT NULL)");
   // 14 dní pred uzávierkou podujatia / čísla časopisu
   foreach (q("SELECT id, nazov, uzavierka FROM podujatie WHERE uzavierka IS NOT NULL AND uzavierka BETWEEN CURDATE() AND CURDATE() + INTERVAL 14 DAY")->fetchAll() as $p)
     uloha_auto('uzavierka-' . $p['id'], 'Uzávierka ' . $p['nazov'] . ' – pripomenúť klientom podklady', $p['uzavierka'], ['pod' => $p['id']]);
@@ -143,7 +147,7 @@ function ulohy_generuj(): void {
   foreach (q("SELECT o.id, o.cislo, g.nazov, o.organizacia_id FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id WHERE o.stav='nova' AND o.zdroj='nakac'")->fetchAll() as $o)
     uloha_auto('potvrdit-' . $o['id'], 'Potvrdiť objednávku ' . $o['cislo'] . ' – ' . $o['nazov'], date('Y-m-d'), ['obj' => $o['id'], 'org' => $o['organizacia_id']]);
   // faktúry po splatnosti
-  foreach (q("SELECT f.id, f.cislo, f.objednavka_id, g.nazov, o.organizacia_id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zaplatena IS NULL AND f.splatnost < CURDATE()")->fetchAll() as $f)
+  foreach (q("SELECT f.id, f.cislo, f.objednavka_id, g.nazov, o.organizacia_id FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zrusena IS NULL AND f.zaplatena IS NULL AND f.splatnost < CURDATE()")->fetchAll() as $f)
     uloha_auto('upomienka-' . $f['id'], 'Upomienka – faktúra ' . ($f['cislo'] ?: '') . ' – ' . $f['nazov'], date('Y-m-d'), ['obj' => $f['objednavka_id'], 'org' => $f['organizacia_id']]);
   report_ak_treba();
   se_auto();
@@ -154,7 +158,7 @@ function upozornenia(): array {
   $u = user();
   return [
     'nove' => (int)q("SELECT COUNT(*) FROM objednavka WHERE stav='nova'")->fetchColumn(),
-    'po_splatnosti' => (int)q('SELECT COUNT(*) FROM faktura WHERE zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn(),
+    'po_splatnosti' => (int)q('SELECT COUNT(*) FROM faktura WHERE zrusena IS NULL AND zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn(),
     'ulohy' => (int)q('SELECT COUNT(*) FROM uloha WHERE hotovo IS NULL AND termin <= CURDATE() AND (pouzivatel_id IS NULL OR pouzivatel_id=?)', [$u['id'] ?? 0])->fetchColumn(),
   ];
 }
@@ -187,7 +191,7 @@ function upozorni(string $predmet, string $text): void { posli_email(nast('notif
 // text ranného prehľadu (pre e-mail aj náhľad v Nastaveniach)
 function ranny_prehlad_text(): string {
   $n = q("SELECT o.cislo, g.nazov, p.nazov pod FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.zdroj<>'import' AND o.vytvorene >= NOW() - INTERVAL 1 DAY ORDER BY o.vytvorene")->fetchAll();
-  $f = q("SELECT f.cislo, g.nazov, f.suma_s_dph, f.splatnost FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zaplatena IS NULL AND f.splatnost < CURDATE() ORDER BY f.splatnost LIMIT 15")->fetchAll();
+  $f = q("SELECT f.cislo, g.nazov, f.suma_s_dph, f.splatnost FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zrusena IS NULL AND f.zaplatena IS NULL AND f.splatnost < CURDATE() ORDER BY f.splatnost LIMIT 15")->fetchAll();
   $u = q("SELECT x.nazov, x.termin, p.meno FROM uloha x LEFT JOIN pouzivatel p ON p.id=x.pouzivatel_id WHERE x.hotovo IS NULL AND x.termin <= CURDATE() ORDER BY x.termin")->fetchAll();
   $t = "Dobré ráno,\n\nprehľad z CRM NAKAC na " . date('j. n. Y') . ":\n\n";
   $t .= "NOVÉ OBJEDNÁVKY ZA POSLEDNÝ DEŇ (" . count($n) . ")\n" . ($n ? implode("\n", array_map(fn($x) => "– {$x['cislo']} · {$x['nazov']} · {$x['pod']}", $n)) : '– žiadne') . "\n\n";
@@ -261,14 +265,16 @@ function sf_cisla_z_textu(?string $t): array {
 }
 function sf_nacitaj_platby(): array {
   if (nast('sf_kluc') === '') return ['ok' => false, 'chyba' => 'SuperFaktúra nie je napojená – zadajte API kľúč v Nastaveniach.'];
-  $sf = []; $vs = []; $strana = 1; $stran = 1;
+  $sf = []; $vs = []; $ids = []; $storno = []; $strana = 1; $stran = 1; $kompletne = false;
   do {
-    $r = sf_api('GET', 'invoices/index.json/listinfo:1/per_page:200/page:' . $strana . '/type:regular%7Cproforma/created:3/created_since:2020-01-01/created_to:' . date('Y-m-d') . '/sort:created/direction:DESC');
+    $r = sf_api('GET', 'invoices/index.json/listinfo:1/per_page:200/page:' . $strana . '/type:regular%7Cproforma%7Ccancel/created:3/created_since:2020-01-01/created_to:' . date('Y-m-d') . '/sort:created/direction:DESC');
     if (!$r['ok']) return ['ok' => false, 'chyba' => 'SuperFaktúra neodpovedala (' . ($r['chyba'] ?: $r['kod']) . ').'];
     $d = $r['data']; $polozky = $d['items'] ?? (isset($d[0]) ? $d : []);
     $stran = (int)($d['pageCount'] ?? $d['page_count'] ?? $stran);
     foreach ($polozky as $it) {
       $i = $it['Invoice'] ?? null; if (!$i) continue;
+      $ids[(string)$i['id']] = 1;
+      if (($i['type'] ?? '') === 'cancel') { if (!empty($i['parent_id'])) $storno[(string)$i['parent_id']] = (string)($i['invoice_no_formatted'] ?? ''); continue; } // dobropis/storno k faktúre
       $spolu = (float)($it[0]['total'] ?? $i['amount'] ?? 0); $doplatit = isset($it[0]['to_pay']) ? (float)$it[0]['to_pay'] : $spolu - (float)($i['amount_paid'] ?? 0);
       $x = ['id' => (string)$i['id'], 'token' => (string)($i['token'] ?? ''), 'typ' => ($i['type'] ?? '') === 'proforma' ? 'zalohova' : (!empty($i['tax_document']) ? 'danovy_doklad' : 'faktura'), 'cislo' => (string)($i['invoice_no_formatted'] ?? ''), 'zaplatena' => (string)($i['status'] ?? '') === '3' || ($spolu > 0 && $doplatit <= 0.009),
         'datum_platby' => substr((string)($i['paydate'] ?? ''), 0, 10), 'vystavena' => substr((string)($i['created'] ?? ''), 0, 10), 'splatnost' => substr((string)($i['due'] ?? ''), 0, 10)];
@@ -276,13 +282,22 @@ function sf_nacitaj_platby(): array {
       if (!empty($i['variable'])) $vs[sf_cislo($i['variable'])] = $x;
     }
     $strana++;
+    if (!$polozky || $strana > $stran) $kompletne = true;
   } while ($polozky && $strana <= $stran && $strana <= 60);
   $sparovane = 0; $uhradene = 0; $nesparovane = []; $bezCisla = []; $obj = [];
-  foreach (q('SELECT f.id, f.objednavka_id, f.cislo, f.zaplatena, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.cislo IS NOT NULL')->fetchAll() as $f) {
+  // SuperFaktúra je pánom faktúr: čo v nej už nie je (zmazané) alebo má storno doklad, v CRM sa skryje; keď sa znova objaví, vráti sa
+  $zmiz = []; $vratit = [];
+  foreach (q('SELECT f.id, f.objednavka_id, f.cislo, f.zaplatena, f.zrusena, f.superfaktura_id, f.vystavena, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.cislo IS NOT NULL')->fetchAll() as $f) {
     $cisla = sf_cisla_z_textu($f['cislo']);
-    if (!$cisla) { if (!$f['zaplatena']) $bezCisla[] = ['o' => (int)$f['objednavka_id'], 'k' => $f['nazov'], 't' => $f['cislo']]; continue; }
+    if (!$cisla) { if (!$f['zaplatena'] && !$f['zrusena']) $bezCisla[] = ['o' => (int)$f['objednavka_id'], 'k' => $f['nazov'], 't' => $f['cislo']]; continue; }
     $najd = []; foreach ($cisla as $c) if ($x = $sf[$c] ?? $vs[$c] ?? null) $najd[] = $x;
-    if (!$najd) { if (!$f['zaplatena']) $nesparovane[] = ['o' => (int)$f['objednavka_id'], 'k' => $f['nazov'], 't' => $f['cislo']]; continue; }
+    $stary = $f['vystavena'] && $f['vystavena'] < '2020-01-01'; // staršie SuperFaktúra v zozname nevracia
+    if ($f['superfaktura_id'] && isset($storno[$f['superfaktura_id']])) { if (!$f['zrusena']) $zmiz[$f['id']] = [$f, 'stornovaná v SuperFaktúre (' . $storno[$f['superfaktura_id']] . ')']; continue; }
+    if (!$najd || ($f['superfaktura_id'] && !isset($ids[$f['superfaktura_id']]))) {
+      if (!$stary && !$f['zrusena'] && ($f['superfaktura_id'] || !$f['zaplatena'])) $zmiz[$f['id']] = [$f, $f['superfaktura_id'] ? 'zmazaná v SuperFaktúre' : 'číslo sa v SuperFaktúre nenašlo'];
+      if (!$najd) continue;
+    }
+    if ($f['zrusena']) $vratit[] = $f;
     $sparovane++; $x = $najd[0]; $jedna = count($cisla) === 1;
     if ($jedna) q("UPDATE faktura SET sf_token=COALESCE(sf_token,?), typ=IF(typ='faktura',?,typ) WHERE id=?", [$x['token'] ?: null, $x['typ'], $f['id']]);
     q('UPDATE faktura SET superfaktura_id=COALESCE(superfaktura_id,?), vystavena=COALESCE(vystavena,?), splatnost=COALESCE(splatnost,?) WHERE id=?',
@@ -295,8 +310,18 @@ function sf_nacitaj_platby(): array {
       log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra uhradená (SuperFaktúra)', $f['cislo'] . ' · ' . datum($dna));
     }
   }
-  foreach (array_keys($obj) as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$oid]);
-  $v = ['ok' => true, 'v_sf' => count($sf), 'sparovane' => $sparovane, 'uhradene' => $uhradene, 'nesparovane' => $nesparovane, 'bez_cisla' => $bezCisla, 'cas' => date('Y-m-d H:i')];
+  // poistka: ak by naraz zmizla viac ako štvrtina faktúr, niečo je zle (napr. SuperFaktúra vrátila neúplný zoznam) – nič neskrývať
+  $skryte = 0; $poistka = !$kompletne || count($sf) < 50 || count($zmiz) > max(10, (int)(count($sf) * 0.25));
+  if (!$poistka) foreach ($zmiz as [$f, $dovod]) {
+    q('UPDATE faktura SET zrusena=NOW(), zrusena_dovod=? WHERE id=? AND zrusena IS NULL', [$dovod, $f['id']]); $skryte++;
+    log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra ' . $dovod . ' – v CRM skrytá', (string)$f['cislo']);
+    $oid = (int)$f['objednavka_id']; // objednávka bez platnej faktúry sa vráti medzi „Pripravené na fakturáciu“
+    if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zrusena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='potvrdena' WHERE id=? AND stav IN ('fakturovana','zaplatena')", [$oid]);
+    $obj[$oid] = 1;
+  }
+  foreach ($vratit as $f) { q('UPDATE faktura SET zrusena=NULL, zrusena_dovod=NULL WHERE id=?', [$f['id']]); q("UPDATE objednavka SET stav='fakturovana' WHERE id=? AND stav='potvrdena'", [$f['objednavka_id']]); log_akcia('objednavka', (int)$f['objednavka_id'], 'faktúra je znova v SuperFaktúre', (string)$f['cislo']); $obj[(int)$f['objednavka_id']] = 1; }
+  foreach (array_keys($obj) as $oid) if (q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zrusena IS NULL', [$oid])->fetchColumn() && !q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL AND zrusena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav NOT IN ('zrusena','stornovana')", [$oid]);
+  $v = ['ok' => true, 'skryte' => $skryte, 'vratene' => count($vratit), 'poistka' => $poistka && $zmiz ? count($zmiz) : 0, 'v_sf' => count($sf), 'sparovane' => $sparovane, 'uhradene' => $uhradene, 'nesparovane' => $nesparovane, 'bez_cisla' => $bezCisla, 'cas' => date('Y-m-d H:i')];
   nast_uloz('sf_sync', json_encode($v, JSON_UNESCAPED_UNICODE)); nast_uloz('sf_sync_ts', (string)time());
   return $v;
 }
@@ -322,7 +347,7 @@ function sf_vystav(int $oid, string $typ, string $splatnost, string $dodanie, st
     'comment' => trim('Objednávka ' . $o['cislo'] . ($pozn !== '' ? "\n" . $pozn : ''))];
   $zal = null;
   if ($typ === 'danovy_doklad') {
-    $zal = q("SELECT * FROM faktura WHERE objednavka_id=? AND typ='zalohova' AND zaplatena IS NOT NULL AND superfaktura_id IS NOT NULL ORDER BY id DESC LIMIT 1", [$oid])->fetch();
+    $zal = q("SELECT * FROM faktura WHERE objednavka_id=? AND typ='zalohova' AND zrusena IS NULL AND zaplatena IS NOT NULL AND superfaktura_id IS NOT NULL ORDER BY id DESC LIMIT 1", [$oid])->fetch();
     if (!$zal) return ['ok' => false, 'chyba' => 'Daňový doklad sa vystavuje až po zaplatení zálohovej faktúry, ktorá je v SuperFaktúre.'];
     $inv += ['tax_document' => 1, 'proforma_id' => (int)$zal['superfaktura_id'], 'already_paid' => 1, 'paydate' => $zal['zaplatena'], 'delivery' => $zal['zaplatena']];
   }
@@ -408,8 +433,8 @@ function report_data(): array {
   $r = rocnik_aktualny();
   $sumaObj = "(SELECT SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)) FROM objednavka_polozka op WHERE op.objednavka_id=o.id)";
   $k = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=?", [$r])->fetch();
-  $nf = q('SELECT COUNT(*) n, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL')->fetch();
-  $tyzden = (float)q("SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.zdroj<>'import' AND o.stav<>'zrusena' AND o.vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
+  $nf = q("SELECT COUNT(*) n, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL AND zrusena IS NULL AND typ<>'danovy_doklad'")->fetch();
+  $tyzden = (float)q("SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana') AND o.vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
   $proj = [];
   foreach (q("SELECT id, nazov, skratka, farba FROM projekt ORDER BY id")->fetchAll() as $pr) {
     // najbližšie podujatie / číslo časopisu (časopis: mesiac z názvu, napr. 01/2027)
@@ -418,16 +443,16 @@ function report_data(): array {
     if (!$dalsie) continue; // projekt bez naplánovanej aktivity (napr. JobSpoT po veľtrhu) sa v reporte nezobrazí
     $akt = [];
     foreach ($dalsie as $d) {
-      $v = q("SELECT v.prijmy, v.naklady, v.zisk, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') kto,
-        (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') m2,
+      $v = q("SELECT v.prijmy, v.naklady, v.zisk, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) kto,
+        (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) m2,
         (SELECT COUNT(*) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove,
-        (SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.stav<>'zrusena' AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove_suma
+        (SELECT COALESCE(SUM($sumaObj),0) FROM objednavka o WHERE o.podujatie_id=v.id AND o.zdroj<>'import' AND o.stav NOT IN ('zrusena','stornovana') AND o.vytvorene >= NOW() - INTERVAL 7 DAY) nove_suma
         FROM vysledok_podujatia v WHERE v.id=?", [$d['id']])->fetch();
       $vlani = null;
       if ($d['mesto'] && $d['druh'] === 'podujatie') { [$y] = explode('/', $d['rocnik']);
         $vid = q("SELECT id FROM podujatie WHERE projekt_id=? AND mesto=? AND rocnik=? ORDER BY datum DESC LIMIT 1", [$pr['id'], $d['mesto'], ((int)$y - 1) . '/' . substr((string)$y, 2)])->fetchColumn();
-        if ($vid) $vlani = q("SELECT v.prijmy, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') kto,
-          (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav<>'zrusena') m2 FROM vysledok_podujatia v WHERE v.id=?", [$vid])->fetch(); }
+        if ($vid) $vlani = q("SELECT v.prijmy, (SELECT COUNT(DISTINCT o.organizacia_id) FROM objednavka o WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) kto,
+          (SELECT COALESCE(SUM(op.velkost_m2),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id WHERE o.podujatie_id=v.id AND o.stav NOT IN ('zrusena','stornovana')) m2 FROM vysledok_podujatia v WHERE v.id=?", [$vid])->fetch(); }
       $akt[] = $d + ['v' => $v, 'vlani' => $vlani];
     }
     $rok = q("SELECT COALESCE(SUM(v.prijmy),0) prijmy, COALESCE(SUM(v.naklady),0) naklady, COUNT(*) n FROM vysledok_podujatia v JOIN podujatie p ON p.id=v.id WHERE p.rocnik=? AND p.projekt_id=?", [$r, $pr['id']])->fetch();
@@ -438,9 +463,9 @@ function report_data(): array {
   foreach ($proj as $p) foreach ($p['akt'] as $a) { $dni = (int)floor((strtotime($a['kedy']) - strtotime(date('Y-m-d'))) / 86400);
     if ($a['druh'] === 'podujatie' && $dni <= 60 && (float)$a['v']['naklady'] == 0) $treba[] = $a['nazov'] . ': o ' . $dni . ' dní, zatiaľ nie sú zapísané náklady';
     if ($a['uzavierka'] && $a['uzavierka'] >= date('Y-m-d') && $a['uzavierka'] <= date('Y-m-d', strtotime('+14 days'))) $treba[] = $a['nazov'] . ': uzávierka ' . datum($a['uzavierka']); }
-  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id)")->fetchColumn();
+  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL)")->fetchColumn();
   if ($nevyf) $treba[] = 'Vyfakturovať potvrdené objednávky: ' . $nevyf;
-  $po = (int)q('SELECT COUNT(*) FROM faktura WHERE zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn();
+  $po = (int)q('SELECT COUNT(*) FROM faktura WHERE zrusena IS NULL AND zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn();
   if ($po) $treba[] = 'Faktúry po splatnosti: ' . $po . ' – poslať upomienky';
   $ul = (int)q('SELECT COUNT(*) FROM uloha WHERE hotovo IS NULL AND termin <= CURDATE() + INTERVAL 7 DAY')->fetchColumn();
   if ($ul) $treba[] = 'Otvorené úlohy na tento týždeň: ' . $ul;

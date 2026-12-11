@@ -5,7 +5,7 @@ if (mb_strlen($h) >= 2) {
   $org = q("SELECT id, nazov, typ, mesto FROM organizacia WHERE nazov LIKE ? OR ico LIKE ? OR mesto LIKE ? ORDER BY nazov LIMIT 30", [$l, $l, $l])->fetchAll();
   $kon = q("SELECT DISTINCT k.meno, k.funkcia, g.id gid, g.nazov FROM kontakt k JOIN organizacia g ON g.id=k.organizacia_id LEFT JOIN kontakt_udaj u ON u.kontakt_id=k.id WHERE k.meno LIKE ? OR u.hodnota LIKE ? ORDER BY k.meno LIMIT 30", [$l, $l])->fetchAll();
   $obj = q("SELECT o.id, o.cislo, o.stav, g.nazov, p.nazov pod FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.cislo LIKE ? OR o.stanok LIKE ? ORDER BY o.vytvorene DESC LIMIT 30", [$l, $l])->fetchAll();
-  if (can('financie')) $fak = q("SELECT f.cislo, f.suma_s_dph, f.zaplatena, o.id oid, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.cislo LIKE ? ORDER BY f.id DESC LIMIT 30", [$l])->fetchAll();
+  if (can('financie')) $fak = q("SELECT f.cislo, f.suma_s_dph, f.zaplatena, o.id oid, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.zrusena IS NULL AND f.cislo LIKE ? ORDER BY f.id DESC LIMIT 30", [$l])->fetchAll();
 }
 $n = count($org) + count($kon) + count($obj) + count($fak);
 layout_top('Hľadať', '', mb_strlen($h) >= 2 ? 'Výsledky pre „' . e($h) . '“ · ' . $n : 'Napíšte aspoň 2 znaky');

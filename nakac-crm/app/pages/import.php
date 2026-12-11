@@ -136,7 +136,7 @@ if ($imp && is_file("$tmpdir/{$imp['tok']}.csv")) {
       }
       foreach ($fakt ?? [] as $oid => [$cis, $zapl, $stv]) {
         $s = q('SELECT COALESCE(SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)),0) b, COALESCE(SUM(ROUND(mnozstvo*cena_bez_dph*(1-zlava_pct/100)*sadzba_dph/100,2)),0) d FROM objednavka_polozka WHERE objednavka_id=?', [$oid])->fetch();
-        if (!q('SELECT 1 FROM faktura WHERE objednavka_id=?', [$oid])->fetchColumn())
+        if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zrusena IS NULL', [$oid])->fetchColumn())
           q('INSERT INTO faktura (objednavka_id,cislo,suma_bez_dph,suma_s_dph,zaplatena) VALUES (?,?,?,?,?)', [$oid, $cis ?: null, $s['b'], $s['b'] + $s['d'], $stv === 'zaplatena' ? ($zapl ?: null) : null]);
       }
       if ($run === 'ostry') { db()->commit(); log_akcia('import', 0, 'import ' . $typ, $imp['nazov'] . ': ' . json_encode($stats)); @unlink("$tmpdir/{$imp['tok']}.csv"); unset($_SESSION['imp']); }
