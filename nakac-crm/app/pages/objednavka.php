@@ -170,6 +170,7 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 <div class="sf-next"><b>Záloha je zaplatená.</b> Ďalší krok: vystavte daňový doklad k prijatej platbe (zákonná povinnosť do 15 dní od prijatia platby).
 <a class="btn pri sm" href="<?= url('objednavka', ['id' => $id, 'doklad' => 'danovy_doklad']) ?>#doklady">Vystaviť daňový doklad</a></div>
 <?php elseif (!$fakt): ?>
+<p class="sf-empty">Objednávka zatiaľ nemá žiadny doklad. Doklad vznikne až po kontrole a potvrdení – nič sa nevystaví ani neodošle samo.</p>
 <div class="sf-pick">
 <a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'zalohova']) ?>#doklady"><b>1. Zálohová faktúra</b><span>Bežný postup – klient zaplatí vopred. Po úhrade vystavíte daňový doklad.</span></a>
 <a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'faktura']) ?>#doklady"><b>Ostrá faktúra</b><span>Ak klient nemôže platiť zálohovú faktúru (napr. VŠE Praha, niektoré úrady).</span></a>
@@ -195,6 +196,11 @@ $KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať k
 <span class="muted" style="font-size:12px">Doklad sa vystaví v SuperFaktúre. Klientovi sa nič neodošle, kým nekliknete „Odoslať klientovi“.</span></div>
 </form>
 <?php endif; ?>
+<details class="sf-help"><summary>Postup pre Luciu</summary><ol>
+<li><b>Zálohová faktúra</b> – bežne pri každej objednávke. Skontrolujte odberateľa a sumu, vystavte a odošlite klientovi.</li>
+<li><b>Daňový doklad k prijatej platbe</b> – keď klient zálohu zaplatí (CRM to zistí zo SuperFaktúry do hodiny a ukáže zelený pruh). Vystavte ho do 15 dní od platby a pošlite klientovi.</li>
+<li><b>Ostrá faktúra</b> – iba ak klient nemôže platiť vopred (niektoré školy a úrady). Dátum dodania = dátum podujatia alebo vydania časopisu.</li>
+</ol><p>Ako v obchode: zálohová faktúra je „rezervácia s platbou vopred“, daňový doklad je „bloček za prijaté peniaze“, ostrá faktúra je „účet po nákupe“.</p></details>
 <?php if (!$sfOn): ?><p class="muted" style="font-size:12.5px">SuperFaktúra nie je napojená – <a href="<?= url('nastavenia') ?>">Nastavenia</a>.</p><?php endif; ?>
 </section>
 </div><div>
