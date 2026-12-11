@@ -1,4 +1,16 @@
 <?php
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'inz_oprava') { // počet strán inzercie podľa tabuľky časopisu (suma ostáva rovnaká)
+  need('admin'); header('Content-Type: application/json; charset=utf-8'); $out = [];
+  foreach (json_decode(post('data'), true) ?: [] as $r) {
+    $p = q("SELECT op.* FROM objednavka_polozka op JOIN objednavka o ON o.id=op.objednavka_id WHERE o.cislo=? AND op.nazov LIKE '%nzerci%' ORDER BY op.id LIMIT 1", [$r['c']])->fetch();
+    if (!$p) { $out[] = [$r['c'], 'nenájdené']; continue; }
+    $spolu = $p['mnozstvo'] * $p['cena_bez_dph']; $ks = max(1, (int)$r['ks']); $naz = $r['n'] ?? $p['nazov'];
+    q('UPDATE objednavka_polozka SET nazov=?, mnozstvo=?, cena_bez_dph=? WHERE id=?', [$naz, $ks, round($spolu / $ks, 2), $p['id']]);
+    log_akcia('objednavka', (int)$p['objednavka_id'], 'počet strán inzercie podľa tabuľky', $naz . ' × ' . $ks);
+    $out[] = [$r['c'], $naz . ' × ' . $ks . ' = ' . round($spolu, 2)];
+  }
+  echo json_encode($out, JSON_UNESCAPED_UNICODE); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'prijata_import') { // dátumy prijatia z tabuľky _Projekty (zoznam: podujatie, klient, e-mail, IČO, dátum)
   need('admin'); header('Content-Type: application/json; charset=utf-8');
   $POD = ['BA27' => "p.nazov='Kam na vysokú Bratislava 2027'", 'R26' => "p.nazov REGEXP '^Kam na vysokú (Trenčín|Žilina|Trnava|Banská Bystrica|Poprad|Prešov|Košice) 2026$'", 'PD26' => "p.nazov='Kam na vysokú Prievidza 2026'", 'NR26' => "p.nazov='Kam na vysokú Nitra 2026'",
