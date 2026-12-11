@@ -1,4 +1,22 @@
 <?php
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'prijata_import') { // dátumy prijatia z tabuľky _Projekty (zoznam: podujatie, klient, e-mail, IČO, dátum)
+  need('admin'); header('Content-Type: application/json; charset=utf-8');
+  $POD = ['BA27' => "p.nazov='Kam na vysokú Bratislava 2027'", 'R26' => "p.nazov REGEXP '^Kam na vysokú (Trenčín|Žilina|Trnava|Banská Bystrica|Poprad|Prešov|Košice) 2026$'", 'PD26' => "p.nazov='Kam na vysokú Prievidza 2026'", 'NR26' => "p.nazov='Kam na vysokú Nitra 2026'",
+    'C0127' => "p.nazov='Kam po strednej 01/2027'", 'C0926' => "p.nazov='Kam po strednej 09/2026'", 'ID26' => "p.nazov='Interview Day 2026'", 'JT26' => "p.nazov='JobSpoT Trnava 2026'"];
+  $out = [];
+  foreach (json_decode(post('data'), true) ?: [] as $r) {
+    if (!isset($POD[$r['s'] ?? '']) || !preg_match('~^\d{4}-\d\d-\d\d$~', $r['d'] ?? '')) continue;
+    $org = [];
+    foreach (preg_split('~[\s,;]+~', strtolower($r['e'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $m) foreach (q("SELECT DISTINCT organizacia_id FROM kontakt_udaj WHERE LOWER(hodnota)=?", [$m])->fetchAll(PDO::FETCH_COLUMN) as $x) $org[$x] = 1;
+    if (!empty($r['i'])) foreach (q("SELECT id FROM organizacia WHERE REPLACE(REPLACE(ico,' ',''),'_','')=?", [preg_replace('~\D~', '', $r['i'])])->fetchAll(PDO::FETCH_COLUMN) as $x) $org[$x] = 1;
+    if (!$org && !empty($r['n'])) foreach (q("SELECT id FROM organizacia WHERE nazov LIKE ?", ['%' . $r['n'] . '%'])->fetchAll(PDO::FETCH_COLUMN) as $x) $org[$x] = 1;
+    if ($org) foreach (q('SELECT id FROM organizacia WHERE nadradena_id IN (' . implode(',', array_map('intval', array_keys($org))) . ')')->fetchAll(PDO::FETCH_COLUMN) as $x) $org[$x] = 1; // aj fakulty pod univerzitou
+    $ids = $org ? q('SELECT o.id FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.prijata IS NULL AND o.organizacia_id IN (' . implode(',', array_map('intval', array_keys($org))) . ') AND ' . $POD[$r['s']])->fetchAll(PDO::FETCH_COLUMN) : [];
+    foreach ($ids as $oid) { q('UPDATE objednavka SET prijata=? WHERE id=? AND prijata IS NULL', [$r['d'], $oid]); log_akcia('objednavka', (int)$oid, 'dátum prijatia z tabuľky _Projekty', $r['d']); }
+    $out[] = [$r['s'], $r['n'], $r['d'], count($ids)];
+  }
+  echo json_encode($out, JSON_UNESCAPED_UNICODE); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'spoj') { // Lucia potvrdila návrh hromadnej objednávky
   need('edit'); $bid = balik_vytvor(explode(',', post('ids')));
   if ($bid) { flash('Objednávky spojené do jednej hromadnej objednávky B-' . $bid . '.'); go('balik', ['id' => $bid]); }
