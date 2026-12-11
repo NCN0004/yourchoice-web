@@ -470,7 +470,7 @@ function report_data(): array {
   foreach ($proj as $p) foreach ($p['akt'] as $a) { $dni = (int)floor((strtotime($a['kedy']) - strtotime(date('Y-m-d'))) / 86400);
     if ($a['druh'] === 'podujatie' && $dni <= 60 && (float)$a['v']['naklady'] == 0) $treba[] = $a['nazov'] . ': o ' . $dni . ' dní, zatiaľ nie sú zapísané náklady';
     if ($a['uzavierka'] && $a['uzavierka'] >= date('Y-m-d') && $a['uzavierka'] <= date('Y-m-d', strtotime('+14 days'))) $treba[] = $a['nazov'] . ': uzávierka ' . datum($a['uzavierka']); }
-  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL)")->fetchColumn();
+  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL) AND (SELECT COALESCE(SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)),0) FROM objednavka_polozka WHERE objednavka_id=o.id) > 0")->fetchColumn();
   if ($nevyf) $treba[] = 'Vyfakturovať potvrdené objednávky: ' . $nevyf;
   $po = (int)q('SELECT COUNT(*) FROM faktura WHERE zrusena IS NULL AND zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn();
   if ($po) $treba[] = 'Faktúry po splatnosti: ' . $po . ' – poslať upomienky';

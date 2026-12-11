@@ -38,7 +38,7 @@ $rows = q("SELECT f.*, $TERM termin, o.cislo obj, o.id oid, g.nazov org, p.nazov
 // pripravené na fakturáciu: potvrdené objednávky bez faktúry
 $todo = q("SELECT o.id, o.cislo, g.nazov org, p.nazov pod, p.datum, pr.farba, pr.skratka, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma
   FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id
-  WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL) AND $fw ORDER BY p.datum IS NULL, p.datum, g.nazov LIMIT 300", $fa)->fetchAll();
+  WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL) AND (SELECT COALESCE(SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)),0) FROM objednavka_polozka WHERE objednavka_id=o.id) > 0 AND $fw ORDER BY p.datum IS NULL, p.datum, g.nazov LIMIT 300", $fa)->fetchAll();
 $storn = q("SELECT o.id, o.cislo, g.nazov org, p.nazov pod, p.datum, pr.farba, pr.skratka, (SELECT SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)) FROM objednavka_polozka WHERE objednavka_id=o.id) suma
   FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id JOIN projekt pr ON pr.id=p.projekt_id WHERE o.stav='stornovana' AND $fw ORDER BY p.datum DESC, g.nazov LIMIT 300", $fa)->fetchAll();
 $skryt = q("SELECT f.*, o.id oid, o.cislo obj, g.nazov org, p.nazov pod FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zrusena IS NOT NULL AND $fw ORDER BY f.zrusena DESC LIMIT 300", $fa)->fetchAll();
