@@ -168,3 +168,4 @@ main:has(.ob-steps) .card h2,main:has(.ob-steps) .card h3{margin-bottom:6px}
 tr.st-preskrt td:not(:last-child),tr.st-preskrt td:not(:last-child) a{text-decoration:line-through;color:#8A8F98!important}
 .tb-husto td:nth-child(3){max-width:190px!important}.tb-husto td:nth-child(1){max-width:190px;overflow:hidden;text-overflow:ellipsis}.tb-husto th:last-child{white-space:normal!important;min-width:120px}.tb-husto td{padding:4px 6px!important}
 .tb-husto td{padding:7px 6px!important}.tb-husto .ob-link.fa-link,.tb-husto .ob-link.st-link{padding:6px 11px!important;font-size:12px!important}.tb-husto .ok-x{width:24px;height:24px}
+.tb-husto td:nth-child(1){max-width:165px}.tb-husto td:nth-child(3){max-width:170px!important}
