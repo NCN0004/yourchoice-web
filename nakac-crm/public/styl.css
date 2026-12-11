@@ -175,3 +175,4 @@ tr.st-preskrt td:not(:last-child),tr.st-preskrt td:not(:last-child) a{text-decor
 .tb-husto td{padding:8px clamp(4px,.5vw,12px)!important}.tb-husto th{padding:6px clamp(4px,.5vw,12px)!important}.tb-husto td:nth-child(1){max-width:clamp(140px,11vw,280px)!important}.tb-husto td:nth-child(3){max-width:clamp(150px,16vw,420px)!important}
 .tb-husto td:nth-child(1){max-width:clamp(120px,11vw,280px)!important}
 .ob-link.nf-link{display:inline-flex;align-items:center;background:#F28C00!important;color:#fff!important;border:0;border-radius:8px;padding:6px 11px;font-size:12px!important;font-weight:600;text-decoration:none!important;cursor:pointer;line-height:1.2}.ob-link.nf-link:hover{background:#D97B00!important}.ok-x.nf{background:#F28C00}
+.ok-x.nf{background:#F28C00;color:#000}
