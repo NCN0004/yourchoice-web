@@ -28,7 +28,7 @@ function layout_top(string $title, string $active, string $sub = '', string $act
   if (in_array($active, ['import', 'pouzivatelia'], true)) $active = 'nastavenia';
   $z = upozornenia(); $zs = $z['nove'] + $z['po_splatnosti'] + $z['ulohy'];
   $cnt = ['objednavky' => $z['nove'], 'faktury' => $z['po_splatnosti'], 'ulohy' => $z['ulohy']];
-  $nav = [['prehlad', 'Prehľad', 'home'], ['kalendar', 'Kalendár', 'cal2'], 'Predaj', ['objednavky', 'Objednávky', 'cart'], ['faktury', 'Faktúry', 'doc'], ['klienti', 'Klienti', 'users'],
+  $nav = [['prehlad', 'Prehľad', 'home'], ['kalendar', 'Kalendár', 'cal2'], 'Predaj', ['klienti', 'Klienti', 'users'], ['objednavky', 'Objednávky', 'cart'], ['faktury', 'Faktúry', 'doc'],
     'Podujatia', ['podujatia', 'Výstavy a časopisy', 'cal'], ['cennik', 'Cenník', 'tag'], ['vysledky', 'Porovnania', 'chart'], 'Práca', ['ulohy', 'Úlohy', 'check'], ['skoly', 'Stredné školy', 'school']];
   $pridaj = [];
   if (can('edit')) $pridaj = [['sprievodca', [], 'cal', 'Podujatie / číslo časopisu', 'krok 1 – dátum, miesto, kapacita', '#EAF5EE', '#2E7D4F'], ['cennik', [], 'tag', 'Cenník ročníka', 'krok 2 – stánky, poplatok, služby', '#EAF5EE', '#2E7D4F'],
