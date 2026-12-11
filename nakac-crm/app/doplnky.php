@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 18;
+const DB_VERZIA = 19;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -115,6 +115,7 @@ function migruj(): void {
   if ($v < 15) { // číslo časopisu: počet strán
     db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
   }
+  if ($v < 19) db()->exec("ALTER TABLE objednavka MODIFY stav ENUM('nova','potvrdena','fakturovana','zaplatena','zrusena','stornovana','nefakturovat') NOT NULL DEFAULT 'nova'"); // „Nefakturuje sa“ (napr. partner, barter, 0 €)
   if ($v < 18) { // skutočný dátum prijatia objednávky (pri importe z tabuľky sa doteraz dopĺňal dátum podujatia)
     db()->exec("ALTER TABLE objednavka ADD COLUMN IF NOT EXISTS prijata DATE NULL");
     db()->exec("UPDATE objednavka SET prijata=DATE(vytvorene) WHERE prijata IS NULL AND zdroj IN ('nakac','rucne')");
@@ -470,7 +471,7 @@ function report_data(): array {
   foreach ($proj as $p) foreach ($p['akt'] as $a) { $dni = (int)floor((strtotime($a['kedy']) - strtotime(date('Y-m-d'))) / 86400);
     if ($a['druh'] === 'podujatie' && $dni <= 60 && (float)$a['v']['naklady'] == 0) $treba[] = $a['nazov'] . ': o ' . $dni . ' dní, zatiaľ nie sú zapísané náklady';
     if ($a['uzavierka'] && $a['uzavierka'] >= date('Y-m-d') && $a['uzavierka'] <= date('Y-m-d', strtotime('+14 days'))) $treba[] = $a['nazov'] . ': uzávierka ' . datum($a['uzavierka']); }
-  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL) AND (SELECT COALESCE(SUM(mnozstvo*cena_bez_dph*(1-zlava_pct/100)),0) FROM objednavka_polozka WHERE objednavka_id=o.id) > 0")->fetchColumn();
+  $nevyf = (int)q("SELECT COUNT(*) FROM objednavka o WHERE o.stav='potvrdena' AND NOT EXISTS (SELECT 1 FROM faktura WHERE objednavka_id=o.id AND zrusena IS NULL)")->fetchColumn();
   if ($nevyf) $treba[] = 'Vyfakturovať potvrdené objednávky: ' . $nevyf;
   $po = (int)q('SELECT COUNT(*) FROM faktura WHERE zrusena IS NULL AND zaplatena IS NULL AND splatnost < CURDATE()')->fetchColumn();
   if ($po) $treba[] = 'Faktúry po splatnosti: ' . $po . ' – poslať upomienky';
