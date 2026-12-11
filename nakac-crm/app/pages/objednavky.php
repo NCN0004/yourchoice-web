@@ -74,9 +74,8 @@ foreach ($rows as $x) { if (isset($x['_balik'])) continue;
   $k = $x['stav'] === 'zaujem' ? 'zaujem' : ($x['stav'] === 'nefakturovat' ? 'nefakturovat' : (in_array($x['stav'], ['stornovana','zrusena'], true) ? 'storno' : 'platne'));
   $sum[$k][0]++; $sum[$k][1] += (float)$x['suma']; if ($casop && stripos((string)$x['pod'], 'Kam po strednej') === 0) $sum[$k][2] += inz_riadok((int)$x['id'])[1]; }
 $st = fn($v) => rtrim(rtrim(number_format($v, 1, ',', ' '), '0'), ',');
-$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#0F766E', '#CCFBF1'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
+$SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['Predbežný záujem', '#A67C00', '#FBEFC5'], 'nefakturovat' => ['Nefakturuje sa', '#8A4B08', '#FDEBD3'], 'storno' => ['Stornované / zrušené', '#9B1C1C', '#FDECEC']]; ?>
 <?php $trz = $casop && $pod ? 'Tržby čísla' : 'Tržby'; $kp = fn($l, $v, $c = '') => '<div class="kp"><span>' . $l . '</span><b' . ($c ? ' style="color:' . $c . '"' : '') . '>' . $v . '</b></div>'; ?>
-<?php $kap = $pod ? (int)q('SELECT pocet_stran FROM podujatie WHERE id=?', [$pod])->fetchColumn() : 0; ?>
 <div class="sum3">
 <div class="s3 s3-ok"><div class="s3-h"><i></i>Potvrdené</div><div class="s3-r">
 <div class="s3-k"><b><?= $sum['platne'][0] ?></b><span>Potvrdené objednávky</span></div>
@@ -88,11 +87,6 @@ $SL = ['platne' => ['Platné objednávky', '#1B2B6B', '#EEF3FB'], 'zaujem' => ['
 <?php if ($casop): ?><div class="s3-k"><b><?= $st($sum['zaujem'][2]) ?></b><span>Potenciálny počet strán</span></div><?php endif; ?>
 <?php if (can('financie')): ?><div class="s3-k s3-big"><b><?= eur($sum['zaujem'][1]) ?></b><span>Potenciálne tržby · bez DPH</span></div><?php endif; ?>
 </div></div><?php endif; ?>
-<?php if ($casop && $pod && ($sum['platne'][2] || $sum['zaujem'][2])): $cel = max($kap, $sum['platne'][2] + $sum['zaujem'][2]); ?>
-<div class="s3 s3-bar"><div class="s3-h"><i></i>Inzercia v čísle</div>
-<div class="bar"><div class="bar-ok" style="width:<?= round($sum['platne'][2] / $cel * 100, 1) ?>%"></div><div class="bar-zj" style="width:<?= round($sum['zaujem'][2] / $cel * 100, 1) ?>%"></div></div>
-<div class="bar-l"><span><em class="d-ok"></em><?= $st($sum['platne'][2]) ?> potvrdené</span><?php if ($sum['zaujem'][2]): ?><span><em class="d-zj"></em><?= $st($sum['zaujem'][2]) ?> predbežne</span><?php endif; ?><span class="muted"><?= $kap ? 'z ' . $kap . ' inzertných strán · voľných ' . $st(max(0, $kap - $sum['platne'][2] - $sum['zaujem'][2])) : '<a href="' . url('podujatie', ['id' => $pod]) . '">doplniť kapacitu čísla</a>' ?></span></div>
-<?php if (can('financie')): ?><div class="bar-s">Spolu s predbežným záujmom: <b><?= $st($sum['platne'][2] + $sum['zaujem'][2]) ?> strán · <?= eur($sum['platne'][1] + $sum['zaujem'][1]) ?></b></div><?php endif; ?>
 </div><?php endif; ?>
 <?php if ($sum['nefakturovat'][0] || $sum['storno'][0]): ?><div class="s3 s3-ine"><?php if ($sum['nefakturovat'][0]): ?><div><span class="ok-x nf">✕</span>Nefakturuje sa <b><?= $sum['nefakturovat'][0] ?></b><?= can('financie') ? '<small>' . eur($sum['nefakturovat'][1]) . '</small>' : '' ?></div><?php endif; ?><?php if ($sum['storno'][0]): ?><div><span class="ok-x x">✕</span>Stornované <b><?= $sum['storno'][0] ?></b><?= can('financie') ? '<small>' . eur($sum['storno'][1]) . '</small>' : '' ?></div><?php endif; ?></div><?php endif; ?>
 </div>
