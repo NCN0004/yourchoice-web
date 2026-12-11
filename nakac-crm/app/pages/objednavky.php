@@ -2,7 +2,7 @@
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('akcia') === 'prijata_import') { // dátumy prijatia z tabuľky _Projekty (zoznam: podujatie, klient, e-mail, IČO, dátum)
   need('admin'); header('Content-Type: application/json; charset=utf-8');
   $POD = ['BA27' => "p.nazov='Kam na vysokú Bratislava 2027'", 'R26' => "p.nazov REGEXP '^Kam na vysokú (Trenčín|Žilina|Trnava|Banská Bystrica|Poprad|Prešov|Košice) 2026$'", 'PD26' => "p.nazov='Kam na vysokú Prievidza 2026'", 'NR26' => "p.nazov='Kam na vysokú Nitra 2026'",
-    'C0127' => "p.nazov='Kam po strednej 01/2027'", 'C0926' => "p.nazov='Kam po strednej 09/2026'", 'ID26' => "p.nazov='Interview Day 2026'", 'JT26' => "p.nazov='JobSpoT Trnava 2026'"];
+    'C0127' => "p.nazov='Kam po strednej 01/2027'", 'C0926' => "p.nazov='Kam po strednej 09/2026'", 'C0427' => "p.nazov='Kam po strednej 04/2027'", 'ID26' => "p.nazov='Interview Day 2026'", 'JT26' => "p.nazov='JobSpoT Trnava 2026'"];
   $out = [];
   foreach (json_decode(post('data'), true) ?: [] as $r) {
     if (!isset($POD[$r['s'] ?? '']) || !preg_match('~^\d{4}-\d\d-\d\d$~', $r['d'] ?? '')) continue;
