@@ -1,6 +1,8 @@
 <?php
-// Kam majú chodiť dopyty z webu ycjazykovecentrum.sk – adresu môžete zmeniť tu:
-$komu = 'igor.holeczy@yourchoice.sk';
+// Kam majú chodiť dopyty z webu ycjazykovecentrum.sk.
+// Hosting Webglobe doručí poštu z webu spoľahlivo len na adresy tejto domény, preto ide dopyt na info@,
+// odkiaľ ho schránka sama prepošle ďalej (presmerovanie sa nastavuje v administrácii Webglobe).
+$komu = 'info@ycjazykovecentrum.sk';
 
 // GET ?t=1 vydá formuláru podpísanú „pečiatku času“. Robot si ju nevie vymyslieť, lebo nepozná tajný kód na serveri.
 function formular_kluc() {
