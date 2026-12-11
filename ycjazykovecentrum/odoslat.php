@@ -2,6 +2,16 @@
 // Kam majú chodiť dopyty z webu ycjazykovecentrum.sk – adresu môžete zmeniť tu:
 $komu = 'igor.holeczy@yourchoice.sk';
 
+// GET ?t=1 vydá formuláru podpísanú „pečiatku času“. Robot si ju nevie vymyslieť, lebo nepozná tajný kód na serveri.
+function formular_kluc() {
+	$f = dirname(__DIR__) . '/formular-kluc.txt';   // tajný kód leží mimo verejného webu, vytvorí sa sám
+	if (!is_file($f)) @file_put_contents($f, bin2hex(random_bytes(32)));
+	return trim((string) @file_get_contents($f));
+}
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['t'])) {
+	header('Content-Type: application/json; charset=UTF-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+	$t = time(); echo json_encode(['t' => $t, 's' => hash_hmac('sha256', (string) $t, formular_kluc())]); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 
 function pole($n) { return trim(strip_tags((string) ($_POST[$n] ?? ''))); }
@@ -26,7 +36,7 @@ if ($zdroj !== '' && !preg_match('~^https?://(www\.)?ycjazykovecentrum\.sk(/|$)~
 if (mb_strlen($meno) > 80 || mb_strlen($telefon) > 30 || mb_strlen($sprava) > 3000 || mb_strlen($email) > 120) spam_stop('príliš dlhé polia');
 if ($meno !== '' && $meno === $sprava) spam_stop('rovnaký text vo viacerých poliach');
 // podpísaná pečiatka času (z t.php) – robot ju nevie sfalšovať
-$k = trim((string) @file_get_contents(dirname(__DIR__) . '/formular-kluc.txt'));
+$k = formular_kluc();
 $ts = (int) ($_POST['ts'] ?? 0);
 if ($k === '' || !hash_equals(hash_hmac('sha256', (string) $ts, $k), (string) ($_POST['sig'] ?? ''))) spam_stop('chýba platná pečiatka (odoslané mimo webu)');
 $vek = time() - $ts;
