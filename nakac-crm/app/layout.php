@@ -24,7 +24,7 @@ function ikona(string $k, int $s = 16): string { return '<svg width="' . $s . '"
 function inicialy(string $m): string { $p = preg_split('~\s+~u', trim($m)); $i = ''; foreach (array_slice($p, 0, 2) as $s) $i .= mb_strtoupper(mb_substr($s, 0, 1)); return $i ?: '?'; }
 const ROLY = ['admin' => 'Admin', 'obchod' => 'Obchod', 'citatel' => 'Všetko vidí, nič nemení', 'prehliadanie' => 'Len prezeranie'];
 function layout_top(string $title, string $active, string $sub = '', string $actions = ''): void {
-  $u = user();
+  $u = user(); sf_auto_hodina();
   if (in_array($active, ['import', 'pouzivatelia'], true)) $active = 'nastavenia';
   $z = upozornenia(); $zs = $z['nove'] + $z['po_splatnosti'] + $z['ulohy'];
   $cnt = ['objednavky' => $z['nove'], 'faktury' => $z['po_splatnosti'], 'ulohy' => $z['ulohy']];

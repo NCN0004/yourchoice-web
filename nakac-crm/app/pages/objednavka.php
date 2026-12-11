@@ -46,6 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $dna = preg_match('~^\d{4}-\d{2}-\d{2}$~', post('dna')) ? post('dna') : date('Y-m-d');
     if ($f) { q('UPDATE faktura SET zaplatena=? WHERE id=?', [$dna, $f['id']]); if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$id])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$id]); log_akcia('objednavka', $id, 'faktúra uhradená', (string)$f['cislo'] . ' · ' . datum($dna)); flash('Faktúra ' . $f['cislo'] . ' označená ako zaplatená.'); }
   }
+  if ($a === 'sf_vystav' && $id) {
+    $r = sf_vystav($id, post('typ'), post('splatnost'), post('dodanie'), post('pozn'));
+    flash($r['ok'] ? DOKLADY[post('typ')] . ' ' . $r['cislo'] . ' vystavená v SuperFaktúre. Teraz ju skontrolujte a odošlite klientovi.' : $r['chyba']);
+    go('objednavka', ['id' => $id]);
+  }
+  if ($a === 'sf_odosli' && $id) { $r = sf_odosli((int)post('fid'), trim(post('komu'))); flash($r['ok'] ? 'Doklad odoslaný na ' . post('komu') . '.' : $r['chyba']); go('objednavka', ['id' => $id]); }
   if ($a === 'udaje' && $id) { q('UPDATE objednavka SET stanok=?, poznamka=?, kontakt_id=? WHERE id=?', [post('stanok') ?: null, post('poznamka') ?: null, (int)post('kontakt_id') ?: null, $id]); log_akcia('objednavka', $id, 'úprava údajov'); flash('Uložené.'); }
   go('objednavka', ['id' => $id]);
 }
@@ -126,10 +132,73 @@ $kroky = ['nova' => 'Nová', 'potvrdena' => 'Potvrdená', 'fakturovana' => 'Fakt
 <tr class="ob-tot"><td colspan="4" class="r muted">Spolu bez DPH</td><td class="r"><?= eur($bez) ?></td><td></td></tr>
 <tr class="ob-tot"><td colspan="4" class="r muted">DPH</td><td class="r muted"><?= eur($dph) ?></td><td></td></tr>
 <tr class="ob-tot big"><td colspan="4" class="r">Spolu s DPH</td><td class="r"><?= eur($bez + $dph) ?></td><td></td></tr></table></div></section>
+<?php // ---------- Doklady – SuperFaktúra ----------
+$sfOn = nast('sf_kluc') !== '';
+$zal = array_values(array_filter($fakt, fn($f) => $f['typ'] === 'zalohova'));
+$zalPlat = array_values(array_filter($zal, fn($f) => $f['zaplatena']));
+$maDan = (bool)array_filter($fakt, fn($f) => $f['typ'] === 'danovy_doklad');
+$volba = $_GET['doklad'] ?? '';
+if (!isset(DOKLADY[$volba])) $volba = '';
+$posl = $fakt ? end($fakt) : null;
+$krok = $volba ? 2 : (!$fakt ? 1 : ($zalPlat && !$maDan ? 1 : (!$posl['odoslana'] && $posl['superfaktura_id'] && !$posl['zaplatena'] ? 3 : 4)));
+$KR = [1 => 'Vybrať doklad', 2 => 'Skontrolovať a vystaviť', 3 => 'Odoslať klientovi', 4 => 'Úhrada'];
+?>
+<section class="card" id="doklady"><div class="ch"><h2>Doklady – SuperFaktúra</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
+<div class="sf-steps"><?php foreach ($KR as $n => $t): ?><span class="<?= $n === $krok ? 'on' : ($n < $krok ? 'done' : '') ?>"><b><?= $n < $krok ? '✓' : $n ?></b><?= $t ?></span><?php endforeach; ?></div>
+
+<?php foreach ($fakt as $f): $po = !$f['zaplatena'] && $f['splatnost'] && $f['splatnost'] < date('Y-m-d'); $pdf = sf_pdf_url($f); ?>
+<div class="sf-doc">
+<div class="sf-dh"><span class="sf-typ t-<?= e($f['typ']) ?>"><?= e(DOKLADY[$f['typ']] ?? 'Faktúra') ?></span>
+<b><?= $f['superfaktura_id'] ? '<a href="https://moja.superfaktura.sk/invoices/view/' . (int)$f['superfaktura_id'] . '" target="_blank" rel="noopener">' . e($f['cislo'] ?: '–') . '</a>' : e($f['cislo'] ?: '–') ?></b>
+<span class="muted">· <?= eur($f['suma_s_dph']) ?> s DPH<?= $f['splatnost'] ? ' · splatná ' . datum($f['splatnost']) : '' ?></span></div>
+<div class="sf-chips">
+<?= $f['zaplatena'] ? '<span class="sf-c ok">zaplatená ' . datum($f['zaplatena']) . '</span>' : '<span class="sf-c ' . ($po ? 'po' : 'wa') . '">' . ($po ? 'po splatnosti' : 'čaká na úhradu') . '</span>' ?>
+<?= $f['typ'] !== 'danovy_doklad' ? ($f['odoslana'] ? '<span class="sf-c ok">odoslaná ' . date('j. n.', strtotime($f['odoslana'])) . '</span>' : '<span class="sf-c">zatiaľ neodoslaná</span>') : '' ?>
+</div>
+<?php if (can('edit')): ?><div class="sf-act">
+<?php if ($pdf): ?><a class="btn sm" href="<?= e($pdf) ?>" target="_blank" rel="noopener">PDF</a><?php endif; ?>
+<?php if ($sfOn && $f['superfaktura_id']): ?><details class="sf-send"><summary class="btn sm<?= !$f['odoslana'] && !$f['zaplatena'] ? ' pri' : '' ?>"><?= $f['odoslana'] ? 'Odoslať znova' : 'Odoslať klientovi' ?></summary>
+<form method="post" class="f" onsubmit="return confirm('Odoslať doklad <?= e(addslashes((string)$f['cislo'])) ?> na zadaný e-mail?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_odosli"><input type="hidden" name="fid" value="<?= $f['id'] ?>">
+<label class="fl w">E-mail klienta<input type="email" name="komu" required value="<?= e($kem ?: '') ?>"></label><button class="btn pri sm">Odoslať zo SuperFaktúry</button></form></details><?php endif; ?>
+<?php if (!$f['zaplatena']): ?><form method="post" class="sf-pay"><?= csrf_field() ?><input type="hidden" name="akcia" value="fakt_zaplatena"><input type="hidden" name="fid" value="<?= $f['id'] ?>"><input type="date" name="dna" value="<?= date('Y-m-d') ?>" aria-label="Dátum úhrady"><button class="btn sm">Uhradená</button></form><?php endif; ?>
+</div><?php endif; ?>
+</div>
+<?php endforeach; ?>
+
+<?php if (can('edit') && !$volba && $o['stav'] !== 'zrusena'): ?>
+<?php if ($zalPlat && !$maDan): ?>
+<div class="sf-next"><b>Záloha je zaplatená.</b> Ďalší krok: vystavte daňový doklad k prijatej platbe (zákonná povinnosť do 15 dní od prijatia platby).
+<a class="btn pri sm" href="<?= url('objednavka', ['id' => $id, 'doklad' => 'danovy_doklad']) ?>#doklady">Vystaviť daňový doklad</a></div>
+<?php elseif (!$fakt): ?>
+<div class="sf-pick">
+<a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'zalohova']) ?>#doklady"><b>1. Zálohová faktúra</b><span>Bežný postup – klient zaplatí vopred. Po úhrade vystavíte daňový doklad.</span></a>
+<a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'faktura']) ?>#doklady"><b>Ostrá faktúra</b><span>Ak klient nemôže platiť zálohovú faktúru (napr. VŠE Praha, niektoré úrady).</span></a>
+</div>
+<?php elseif (!$zal || !$zalPlat): ?><p class="muted" style="font-size:12.5px;margin:10px 0 0"><?= $zal ? 'Po zaplatení zálohovej faktúry tu ponúkneme daňový doklad. Platby sa zo SuperFaktúry načítavajú každú hodinu.' : 'Ďalší doklad: ' ?><?php if (!$zal): ?><a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'zalohova']) ?>#doklady">zálohová faktúra</a> · <a href="<?= url('objednavka', ['id' => $id, 'doklad' => 'faktura']) ?>#doklady">ostrá faktúra</a><?php endif; ?></p><?php endif; ?>
+<?php endif; ?>
+
+<?php if ($volba && can('edit')): $chyb = array_filter(['IČO' => $g['ico'], 'adresa' => $g['ulica'], 'mesto' => $g['mesto'], 'PSČ' => $g['psc']], fn($v) => !$v); ?>
+<form method="post" class="sf-check" onsubmit="return confirm('Vystaviť <?= e(DOKLADY[$volba]) ?> v SuperFaktúre?')"><?= csrf_field() ?><input type="hidden" name="akcia" value="sf_vystav"><input type="hidden" name="typ" value="<?= e($volba) ?>">
+<div class="sf-ct"><b><?= e(DOKLADY[$volba]) ?></b> – skontrolujte údaje pred vystavením</div>
+<div class="sf-g">
+<div><span class="l">Odberateľ</span><b><?= e($g['nazov']) ?></b><br><?= e(trim($g['ulica'] . ', ' . $g['psc'] . ' ' . $g['mesto'], ', ')) ?><br>IČO <?= e($g['ico'] ?: '–') ?> · DIČ <?= e($g['dic'] ?: '–') ?> · IČ DPH <?= e($g['ic_dph'] ?: '–') ?>
+<?php if ($chyb): ?><div class="sf-warn">Chýba: <?= e(implode(', ', array_keys($chyb))) ?> · <a href="<?= url('klient', ['id' => $g['id']]) ?>">doplniť na karte klienta</a></div><?php endif; ?></div>
+<div><span class="l">Suma</span><b style="font-size:18px"><?= eur($bez + $dph) ?></b> s DPH<br><span class="muted"><?= count($pol) ?> položiek · bez DPH <?= eur($bez) ?> · DPH <?= eur($dph) ?></span>
+<?php if ($volba === 'danovy_doklad'): ?><div class="muted" style="margin-top:4px">Naviaže sa na zaplatenú zálohovú faktúru <?= e($zalPlat[0]['cislo'] ?? '') ?>.</div><?php endif; ?></div>
+</div>
+<div class="sf-g">
+<?php if ($volba !== 'danovy_doklad'): ?><label class="fl">Splatnosť<input type="date" name="splatnost" value="<?= date('Y-m-d', strtotime('+14 days')) ?>"></label><?php endif; ?>
+<?php if ($volba === 'faktura'): ?><label class="fl">Dátum dodania<input type="date" name="dodanie" value="<?= e($pd['datum'] ?: date('Y-m-d')) ?>"></label><?php endif; ?>
+<label class="fl">Poznámka na doklade (nepovinné)<input name="pozn" placeholder="napr. číslo objednávky klienta"></label>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn pri" <?= $sfOn ? '' : 'disabled' ?>>Vystaviť v SuperFaktúre</button><a class="btn" href="<?= url('objednavka', ['id' => $id]) ?>#doklady">Späť</a>
+<span class="muted" style="font-size:12px">Doklad sa vystaví v SuperFaktúre. Klientovi sa nič neodošle, kým nekliknete „Odoslať klientovi“.</span></div>
+</form>
+<?php endif; ?>
+<?php if (!$sfOn): ?><p class="muted" style="font-size:12.5px">SuperFaktúra nie je napojená – <a href="<?= url('nastavenia') ?>">Nastavenia</a>.</p><?php endif; ?>
+</section>
 </div><div>
-<section class="card"><div class="ch"><h2>Faktúry</h2><a class="btn sm" href="<?= url('faktury', ['pod' => $o['podujatie_id']]) ?>">Faktúry podujatia</a></div>
-<?php if ($fakt): foreach ($fakt as $f): $po = !$f['zaplatena'] && $f['splatnost'] && $f['splatnost'] < date('Y-m-d'); ?><div class="ob-f"><span><b><?= e($f['cislo'] ?: '–') ?></b><small>splatná <?= datum($f['splatnost']) ?></small></span><span class="r"><b><?= eur($f['suma_s_dph']) ?></b><small><?= $f['zaplatena'] ? '<span style="color:#22663E">zaplatená ' . datum($f['zaplatena']) . '</span>' : ($po ? '<span style="color:#8A4512">po splatnosti</span>' : 'čaká na platbu') ?></small></span><?php if (!$f['zaplatena'] && can('edit')): ?><form method="post" class="ob-pay"><?= csrf_field() ?><input type="hidden" name="akcia" value="fakt_zaplatena"><input type="hidden" name="fid" value="<?= $f['id'] ?>"><label>Zaplatená dňa <input type="date" name="dna" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>"></label><button class="btn sm pri">Označiť ako zaplatenú</button></form><?php endif; ?></div><?php endforeach;
-else: ?><p class="muted" style="margin:0;font-size:13px">Zatiaľ bez faktúry.<?= $o['stav'] === 'potvrdena' ? ' Zapíšete ju v <a href="' . url('faktury', ['pod' => $o['podujatie_id']]) . '">Faktúrach</a>.' : '' ?></p><?php endif; ?></section>
+
 <section class="card"><div class="ch"><h2>Údaje objednávky</h2></div><form method="post" class="f"><?= csrf_field() ?><input type="hidden" name="akcia" value="udaje">
 <label class="fl w">Kontaktná osoba<select name="kontakt_id"<?= can('edit') ? '' : ' disabled' ?>><option value=""><?= $kont ? '– hlavný kontakt klienta –' : '– klient nemá kontakty –' ?></option><?= select_opts($kont, $o['kontakt_id']) ?></select></label>
 <label class="fl w">Číslo stánku<input name="stanok" value="<?= e($o['stanok']) ?>" placeholder="napr. B4"></label>

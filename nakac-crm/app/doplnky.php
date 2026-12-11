@@ -1,7 +1,7 @@
 <?php
 // Doplnky: aktualizácia databázy, nastavenia, automatické úlohy, upozornenia, e-maily
 
-const DB_VERZIA = 15;
+const DB_VERZIA = 16;
 
 function nast(string $k, string $def = ''): string {
   static $c = null;
@@ -114,6 +114,10 @@ function migruj(): void {
   }
   if ($v < 15) { // číslo časopisu: počet strán
     db()->exec('ALTER TABLE podujatie ADD COLUMN IF NOT EXISTS pocet_stran INT NULL');
+  }
+  if ($v < 16) { // doklady zo SuperFaktúry: druh dokladu, odkaz na PDF, odoslanie klientovi, väzba daňového dokladu na zálohovú
+    db()->exec("ALTER TABLE faktura ADD COLUMN IF NOT EXISTS typ VARCHAR(20) NOT NULL DEFAULT 'faktura', ADD COLUMN IF NOT EXISTS sf_token VARCHAR(64) NULL, ADD COLUMN IF NOT EXISTS odoslana DATETIME NULL, ADD COLUMN IF NOT EXISTS zaloha_id INT NULL");
+    db()->exec("UPDATE faktura SET typ='zalohova' WHERE cislo LIKE 'ZAL%'");
   }
   nast_uloz('db_verzia', (string)DB_VERZIA);
 }
@@ -266,7 +270,7 @@ function sf_nacitaj_platby(): array {
     foreach ($polozky as $it) {
       $i = $it['Invoice'] ?? null; if (!$i) continue;
       $spolu = (float)($it[0]['total'] ?? $i['amount'] ?? 0); $doplatit = isset($it[0]['to_pay']) ? (float)$it[0]['to_pay'] : $spolu - (float)($i['amount_paid'] ?? 0);
-      $x = ['id' => (string)$i['id'], 'cislo' => (string)($i['invoice_no_formatted'] ?? ''), 'zaplatena' => (string)($i['status'] ?? '') === '3' || ($spolu > 0 && $doplatit <= 0.009),
+      $x = ['id' => (string)$i['id'], 'token' => (string)($i['token'] ?? ''), 'typ' => ($i['type'] ?? '') === 'proforma' ? 'zalohova' : (!empty($i['tax_document']) ? 'danovy_doklad' : 'faktura'), 'cislo' => (string)($i['invoice_no_formatted'] ?? ''), 'zaplatena' => (string)($i['status'] ?? '') === '3' || ($spolu > 0 && $doplatit <= 0.009),
         'datum_platby' => substr((string)($i['paydate'] ?? ''), 0, 10), 'vystavena' => substr((string)($i['created'] ?? ''), 0, 10), 'splatnost' => substr((string)($i['due'] ?? ''), 0, 10)];
       if ($x['cislo'] !== '') $sf[sf_cislo($x['cislo'])] = $x;
       if (!empty($i['variable'])) $vs[sf_cislo($i['variable'])] = $x;
@@ -280,6 +284,7 @@ function sf_nacitaj_platby(): array {
     $najd = []; foreach ($cisla as $c) if ($x = $sf[$c] ?? $vs[$c] ?? null) $najd[] = $x;
     if (!$najd) { if (!$f['zaplatena']) $nesparovane[] = ['o' => (int)$f['objednavka_id'], 'k' => $f['nazov'], 't' => $f['cislo']]; continue; }
     $sparovane++; $x = $najd[0]; $jedna = count($cisla) === 1;
+    if ($jedna) q("UPDATE faktura SET sf_token=COALESCE(sf_token,?), typ=IF(typ='faktura',?,typ) WHERE id=?", [$x['token'] ?: null, $x['typ'], $f['id']]);
     q('UPDATE faktura SET superfaktura_id=COALESCE(superfaktura_id,?), vystavena=COALESCE(vystavena,?), splatnost=COALESCE(splatnost,?) WHERE id=?',
       [$jedna ? $x['id'] : null, preg_match('~^\d{4}-\d\d-\d\d$~', $x['vystavena']) ? $x['vystavena'] : null, preg_match('~^\d{4}-\d\d-\d\d$~', $x['splatnost']) ? $x['splatnost'] : null, $f['id']]);
     $vsetky = count($najd) === count($cisla) && !array_filter($najd, fn($y) => !$y['zaplatena']);
@@ -292,8 +297,59 @@ function sf_nacitaj_platby(): array {
   }
   foreach (array_keys($obj) as $oid) if (!q('SELECT 1 FROM faktura WHERE objednavka_id=? AND zaplatena IS NULL', [$oid])->fetchColumn()) q("UPDATE objednavka SET stav='zaplatena' WHERE id=? AND stav<>'zrusena'", [$oid]);
   $v = ['ok' => true, 'v_sf' => count($sf), 'sparovane' => $sparovane, 'uhradene' => $uhradene, 'nesparovane' => $nesparovane, 'bez_cisla' => $bezCisla, 'cas' => date('Y-m-d H:i')];
-  nast_uloz('sf_sync', json_encode($v, JSON_UNESCAPED_UNICODE));
+  nast_uloz('sf_sync', json_encode($v, JSON_UNESCAPED_UNICODE)); nast_uloz('sf_sync_ts', (string)time());
   return $v;
+}
+// každú hodinu: platby zo SuperFaktúry sa načítajú samy (po odoslaní stránky, nikoho nezdrží)
+function sf_auto_hodina(): void {
+  if (nast('sf_kluc') === '' || time() - (int)nast('sf_sync_ts', '0') < 3600) return;
+  nast_uloz('sf_sync_ts', (string)time());
+  register_shutdown_function(function () { if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); if (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); ignore_user_abort(true); try { sf_nacitaj_platby(); } catch (Throwable $e) { error_log('CRM SF hodina: ' . $e->getMessage()); } });
+}
+
+// ---- Doklady do SuperFaktúry: zálohová faktúra, daňový doklad k prijatej platbe, ostrá faktúra ----
+const DOKLADY = ['zalohova' => 'Zálohová faktúra', 'danovy_doklad' => 'Daňový doklad k prijatej platbe', 'faktura' => 'Faktúra'];
+function sf_pdf_url(array $f): string { return $f['superfaktura_id'] && $f['sf_token'] ? 'https://moja.superfaktura.sk/slo/invoices/pdf/' . (int)$f['superfaktura_id'] . '/token:' . rawurlencode($f['sf_token']) : ''; }
+function sf_vystav(int $oid, string $typ, string $splatnost, string $dodanie, string $pozn = ''): array {
+  if (!isset(DOKLADY[$typ])) return ['ok' => false, 'chyba' => 'Neznámy druh dokladu.'];
+  $o = q('SELECT o.*, p.nazov pod, p.datum pdatum FROM objednavka o JOIN podujatie p ON p.id=o.podujatie_id WHERE o.id=?', [$oid])->fetch();
+  if (!$o) return ['ok' => false, 'chyba' => 'Objednávka neexistuje.'];
+  $g = q('SELECT * FROM organizacia WHERE id=?', [$o['organizacia_id']])->fetch();
+  $pol = q('SELECT * FROM objednavka_polozka WHERE objednavka_id=? ORDER BY id', [$oid])->fetchAll();
+  if (!$pol) return ['ok' => false, 'chyba' => 'Objednávka nemá položky.'];
+  $mail = (string)q("SELECT hodnota FROM kontakt_udaj WHERE organizacia_id=? AND druh='email' ORDER BY kontakt_id<=>? DESC, id LIMIT 1", [$o['organizacia_id'], $o['kontakt_id'] ?: null])->fetchColumn();
+  $inv = ['name' => $o['pod'], 'type' => $typ === 'zalohova' ? 'proforma' : 'regular', 'created' => date('Y-m-d'), 'delivery' => $dodanie ?: date('Y-m-d'), 'due' => $splatnost ?: date('Y-m-d', strtotime('+14 days')),
+    'comment' => trim('Objednávka ' . $o['cislo'] . ($pozn !== '' ? "\n" . $pozn : ''))];
+  $zal = null;
+  if ($typ === 'danovy_doklad') {
+    $zal = q("SELECT * FROM faktura WHERE objednavka_id=? AND typ='zalohova' AND zaplatena IS NOT NULL AND superfaktura_id IS NOT NULL ORDER BY id DESC LIMIT 1", [$oid])->fetch();
+    if (!$zal) return ['ok' => false, 'chyba' => 'Daňový doklad sa vystavuje až po zaplatení zálohovej faktúry, ktorá je v SuperFaktúre.'];
+    $inv += ['tax_document' => 1, 'proforma_id' => (int)$zal['superfaktura_id'], 'already_paid' => 1, 'paydate' => $zal['zaplatena'], 'delivery' => $zal['zaplatena']];
+  }
+  $items = [];
+  foreach ($pol as $x) { $m2 = $x['velkost_m2'] !== null && (float)$x['mnozstvo'] === (float)$x['velkost_m2'];
+    $items[] = ['name' => $x['nazov'], 'quantity' => (float)$x['mnozstvo'], 'unit' => $m2 ? 'm²' : 'ks', 'unit_price' => (float)$x['cena_bez_dph'], 'tax' => (float)$x['sadzba_dph'], 'discount' => (float)$x['zlava_pct']]; }
+  $client = array_filter(['name' => $g['nazov'], 'ico' => $g['ico'], 'dic' => $g['dic'], 'ic_dph' => $g['ic_dph'], 'address' => $g['ulica'], 'city' => $g['mesto'], 'zip' => $g['psc'], 'country_iso_id' => $g['stat'] ?: 'SK', 'email' => $mail], fn($v) => $v !== null && $v !== '');
+  $r = sf_api('POST', 'invoices/create', ['Invoice' => $inv, 'InvoiceItem' => $items, 'Client' => $client]);
+  $i = $r['data']['data']['Invoice'] ?? null;
+  if (!$r['ok'] || !$i) return ['ok' => false, 'chyba' => 'SuperFaktúra doklad nevystavila' . ($r['chyba'] !== '' ? ': ' . $r['chyba'] : ' (' . $r['kod'] . ')') . '.'];
+  $bez = 0; $s = 0; foreach ($pol as $x) { $b = $x['mnozstvo'] * $x['cena_bez_dph'] * (1 - $x['zlava_pct'] / 100); $bez += $b; $s += $b + round($b * $x['sadzba_dph'] / 100, 2); }
+  q('INSERT INTO faktura (objednavka_id,superfaktura_id,cislo,suma_bez_dph,suma_s_dph,vystavena,splatnost,zaplatena,typ,sf_token,zaloha_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    [$oid, (string)$i['id'], (string)($i['invoice_no_formatted'] ?? ''), round($bez, 2), round((float)($i['amount_paid'] ?? 0) > 0 && $typ !== 'danovy_doklad' ? $s : $s, 2), substr((string)($i['created'] ?? date('Y-m-d')), 0, 10), substr((string)($i['due'] ?? $inv['due']), 0, 10), $typ === 'danovy_doklad' ? $zal['zaplatena'] : null, $typ, (string)($i['token'] ?? '') ?: null, $zal ? (int)$zal['id'] : null]);
+  $fid = (int)db()->lastInsertId();
+  q("UPDATE objednavka SET stav='fakturovana' WHERE id=? AND stav IN ('nova','potvrdena')", [$oid]);
+  log_akcia('objednavka', $oid, DOKLADY[$typ] . ' vystavená v SuperFaktúre', (string)($i['invoice_no_formatted'] ?? ''));
+  return ['ok' => true, 'fid' => $fid, 'cislo' => (string)($i['invoice_no_formatted'] ?? '')];
+}
+function sf_odosli(int $fid, string $komu): array {
+  $f = q('SELECT * FROM faktura WHERE id=?', [$fid])->fetch();
+  if (!$f || !$f['superfaktura_id']) return ['ok' => false, 'chyba' => 'Doklad nie je v SuperFaktúre.'];
+  if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'chyba' => 'Neplatná e-mailová adresa.'];
+  $r = sf_api('POST', 'invoices/send', ['Email' => ['invoice_id' => (int)$f['superfaktura_id'], 'to' => $komu, 'pdf_language' => 'slo']]);
+  if (!$r['ok']) return ['ok' => false, 'chyba' => 'SuperFaktúra e-mail neodoslala' . ($r['chyba'] !== '' ? ': ' . $r['chyba'] : ' (' . $r['kod'] . ')') . '.'];
+  q('UPDATE faktura SET odoslana=NOW() WHERE id=?', [$fid]);
+  log_akcia('objednavka', (int)$f['objednavka_id'], 'doklad odoslaný klientovi', $f['cislo'] . ' → ' . $komu);
+  return ['ok' => true];
 }
 
 // ---- SmartEmailing (API v3) ----
