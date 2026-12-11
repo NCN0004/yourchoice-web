@@ -12,6 +12,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['t'])) {
 	header('Content-Type: application/json; charset=UTF-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
 	$t = time(); echo json_encode(['t' => $t, 's' => hash_hmac('sha256', (string) $t, formular_kluc())]); exit;
 }
+// GET ?stav=1 ukáže len čas a výsledok posledných pokusov (bez mien, e-mailov a textov) – na kontrolu doručovania
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['stav'])) {
+	header('Content-Type: text/plain; charset=UTF-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+	$d = dirname(__DIR__) . '/dopyty';
+	foreach (['dopyty.csv' => 'Dopyty', 'zablokovane.csv' => 'Zablokované'] as $f => $n) {
+		$r = is_file("$d/$f") ? array_slice(file("$d/$f", FILE_IGNORE_NEW_LINES), -5) : [];
+		echo "$n (posledné):\n";
+		foreach ($r as $x) { $c = str_getcsv($x, ';'); echo '  ' . ($c[0] ?? '') . ' – ' . ($c[1] ?? '') . "\n"; }
+	}
+	echo 'mail(): ' . (function_exists('mail') ? 'dostupná' : 'NEDOSTUPNÁ') . ' · sendmail: ' . ini_get('sendmail_path') . "\n";
+	exit;
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 
 function pole($n) { return trim(strip_tags((string) ($_POST[$n] ?? ''))); }
