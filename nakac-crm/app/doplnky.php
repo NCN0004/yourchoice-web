@@ -309,7 +309,8 @@ function sf_nacitaj_platby(): array {
   $sparovane = 0; $uhradene = 0; $nesparovane = []; $bezCisla = []; $obj = [];
   // SuperFaktúra je pánom faktúr: čo v nej už nie je (zmazané) alebo má storno doklad, v CRM sa skryje; keď sa znova objaví, vráti sa
   $zmiz = []; $vratit = [];
-  foreach (q('SELECT f.id, f.objednavka_id, f.cislo, f.zaplatena, f.zrusena, f.superfaktura_id, f.vystavena, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.cislo IS NOT NULL')->fetchAll() as $f) {
+  $pocCis = q('SELECT cislo, COUNT(*) FROM faktura WHERE cislo IS NOT NULL AND zrusena IS NULL GROUP BY cislo')->fetchAll(PDO::FETCH_KEY_PAIR);
+  foreach (q('SELECT f.id, f.objednavka_id, f.cislo, f.zaplatena, f.zrusena, f.superfaktura_id, f.vystavena, f.suma_s_dph, g.nazov FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id WHERE f.cislo IS NOT NULL')->fetchAll() as $f) {
     $cisla = sf_cisla_z_textu($f['cislo']);
     if (!$cisla) { if (!$f['zaplatena'] && !$f['zrusena']) $bezCisla[] = ['o' => (int)$f['objednavka_id'], 'k' => $f['nazov'], 't' => $f['cislo']]; continue; }
     $najd = []; foreach ($cisla as $c) if ($x = $sf[$c] ?? $vs[$c] ?? null) $najd[] = $x;
@@ -322,7 +323,8 @@ function sf_nacitaj_platby(): array {
     if ($f['zrusena']) $vratit[] = $f;
     $sparovane++; $x = $najd[0]; $jedna = count($cisla) === 1;
     if ($jedna) { q("UPDATE faktura SET sf_token=COALESCE(sf_token,?), typ=IF(typ='faktura',?,typ) WHERE id=?", [$x['token'] ?: null, $x['typ'], $f['id']]);
-      $cast = !$x['zaplatena'] && $x['suma'] > 0 && $x['zostava'] > 0.009 && $x['zostava'] < $x['suma'] - 0.009; // klient zaplatil len časť
+      // na úhradu zostáva menej, než ukazuje CRM: klient zaplatil časť, alebo je doklad v SuperFaktúre len na doplatok (napr. doobjednaný obed)
+      $cast = !$x['zaplatena'] && ($pocCis[$f['cislo']] ?? 1) <= 1 && $x['zostava'] > 0.009 && $x['zostava'] < (float)$f['suma_s_dph'] - 0.009;
       q('UPDATE faktura SET sf_suma=?, zostava=? WHERE id=?', [$x['suma'] > 0 ? round($x['suma'], 2) : null, $cast ? round($x['zostava'], 2) : null, $f['id']]); }
     q('UPDATE faktura SET superfaktura_id=COALESCE(superfaktura_id,?), vystavena=COALESCE(vystavena,?), splatnost=COALESCE(splatnost,?) WHERE id=?',
       [$jedna ? $x['id'] : null, preg_match('~^\d{4}-\d\d-\d\d$~', $x['vystavena']) ? $x['vystavena'] : null, preg_match('~^\d{4}-\d\d-\d\d$~', $x['splatnost']) ? $x['splatnost'] : null, $f['id']]);
