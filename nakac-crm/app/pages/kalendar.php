@@ -22,7 +22,7 @@ if (!$ja) {
   }
   foreach (q("SELECT p.*, pr.skratka, pr.farba FROM podujatie p JOIN projekt pr ON pr.id=p.projekt_id WHERE p.uzavierka BETWEEN ? AND ?", [$od, $do])->fetchAll() as $p)
     $pol[] = ['d' => $p['uzavierka'], 'k' => 'uz', 'tag' => [$p['skratka'], $p['farba']], 'url' => url('podujatie', ['id' => $p['id']]), 't' => 'Uzávierka – ' . $p['nazov'], 's' => ''];
-  if (can('financie')) foreach (q("SELECT f.splatnost d, COUNT(*) n, SUM(f.suma_s_dph) s FROM faktura f WHERE f.zaplatena IS NULL AND f.zrusena IS NULL AND f.splatnost BETWEEN ? AND ? GROUP BY f.splatnost", [$od, $do])->fetchAll() as $f)
+  if (can('financie')) foreach (q("SELECT f.splatnost d, COUNT(*) n, SUM(COALESCE(f.zostava, f.suma_s_dph)) s FROM faktura f WHERE f.zaplatena IS NULL AND f.zrusena IS NULL AND f.splatnost BETWEEN ? AND ? GROUP BY f.splatnost", [$od, $do])->fetchAll() as $f)
     $pol[] = ['d' => $f['d'], 'k' => 'fa', 'tag' => null, 'url' => url('faktury', ['f' => 'neuhradene']), 't' => 'Splatné faktúry: ' . $f['n'], 's' => eur($f['s']) . ' s DPH'];
 }
 // úlohy: v rozsahu + staršie nesplnené (presunú sa na dnes)

@@ -3,7 +3,7 @@ $r = rocnik_aktualny();
 $trzby = (float)q("SELECT COALESCE(SUM(op.mnozstvo*op.cena_bez_dph*(1-op.zlava_pct/100)),0) FROM objednavka o JOIN objednavka_polozka op ON op.objednavka_id=o.id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.stav NOT IN ('zrusena','stornovana','zaujem') AND p.rocnik=?", [$r])->fetchColumn();
 $naklady = (float)q("SELECT COALESCE(SUM(n.cena_bez_dph),0) FROM naklad n JOIN podujatie p ON p.id=n.podujatie_id WHERE n.plan=0 AND p.rocnik=?", [$r])->fetchColumn();
 $nove = q("SELECT COUNT(*) FROM objednavka WHERE zdroj<>'import' AND vytvorene >= NOW() - INTERVAL 7 DAY")->fetchColumn();
-$nezapl = q("SELECT COUNT(*) c, COALESCE(SUM(suma_s_dph),0) s FROM faktura WHERE zaplatena IS NULL AND zrusena IS NULL AND typ<>'danovy_doklad' AND cislo IS NOT NULL")->fetch();
+$nezapl = q("SELECT COUNT(*) c, COALESCE(SUM(COALESCE(zostava, suma_s_dph)),0) s FROM faktura WHERE zaplatena IS NULL AND zrusena IS NULL AND typ<>'danovy_doklad' AND cislo IS NOT NULL")->fetch();
 $hod = (int)date('G'); $pozdrav = $hod < 10 ? 'Dobré ráno' : ($hod < 18 ? 'Dobrý deň' : 'Dobrý večer');
 $dni = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
 layout_top('Prehľad', 'prehlad', ucfirst($dni[(int)date('w')]) . ' ' . date('j. n. Y') . ' · ' . $pozdrav . ', ' . e(explode(' ', trim(user()['meno'] ?? ''))[0]) . ' · ročník ' . e($r), can('edit') ? btn('Nová objednávka', url('objednavka'), true) : '');
@@ -122,7 +122,7 @@ $kedy = function ($d) { $t = strtotime(date('Y-m-d', strtotime($d))); $dn = (int
 if (can('financie')) {
   // termín úhrady: splatnosť; ak chýba, vystavenie + 14 dní; ak chýba aj to, dátum podujatia (pri časopise mesiac vydania) + 14 dní
   $nu = q("SELECT t.*, DATEDIFF(CURDATE(), t.termin) dni, CASE WHEN t.termin IS NULL OR t.termin >= CURDATE() THEN 0 WHEN t.termin >= CURDATE() - INTERVAL 30 DAY THEN 1 WHEN t.termin >= CURDATE() - INTERVAL 90 DAY THEN 2 ELSE 3 END pas FROM (
-    SELECT f.cislo, f.suma_s_dph, g.id gid, g.nazov, COALESCE(f.splatnost, f.vystavena + INTERVAL 14 DAY, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) + INTERVAL 14 DAY) termin
+    SELECT f.cislo, COALESCE(f.zostava, f.suma_s_dph) suma_s_dph, g.id gid, g.nazov, COALESCE(f.splatnost, f.vystavena + INTERVAL 14 DAY, COALESCE(p.datum, IF(p.nazov REGEXP '[0-9]{2}/[0-9]{4}', STR_TO_DATE(CONCAT('01/', REGEXP_SUBSTR(p.nazov, '[0-9]{2}/[0-9]{4}')), '%d/%m/%Y'), NULL)) + INTERVAL 14 DAY) termin
     FROM faktura f JOIN objednavka o ON o.id=f.objednavka_id JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE f.zaplatena IS NULL AND f.zrusena IS NULL AND f.typ<>'danovy_doklad' AND f.cislo IS NOT NULL) t")->fetchAll();
   $PAS = [['v splatnosti', '#9DB4D3'], ['do 30 dní po termíne', '#E9C46A'], ['31–90 dní', '#D99A3E'], ['nad 90 dní', '#8C5A2B']];
   $pp = array_fill(0, 4, 0.0); $kl = [];

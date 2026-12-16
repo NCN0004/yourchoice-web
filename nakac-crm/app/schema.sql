@@ -148,6 +148,7 @@ CREATE TABLE faktura (
   vystavena DATE NULL, splatnost DATE NULL,
   zaplatena DATE NULL,
   pdf_url VARCHAR(255) NULL,
+  zostava DECIMAL(10,2) NULL, sf_suma DECIMAL(10,2) NULL,
   FOREIGN KEY (objednavka_id) REFERENCES objednavka(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_slovak_ci;
 
@@ -182,6 +183,7 @@ CREATE TABLE uloha (
   nazov VARCHAR(255) NOT NULL,
   pouzivatel_id INT NULL, organizacia_id INT NULL, objednavka_id INT NULL, podujatie_id INT NULL,
   termin DATE NULL, hotovo DATETIME NULL,
+  stav VARCHAR(20) NOT NULL DEFAULT 'nova', pripomenut DATETIME NULL,
   automaticka TINYINT(1) NOT NULL DEFAULT 0,
   FOREIGN KEY (pouzivatel_id) REFERENCES pouzivatel(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_slovak_ci;
