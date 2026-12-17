@@ -220,3 +220,11 @@ add_filter('rest_endpoints', function ($e) {
 	return $e;
 });
 add_action('admin_menu', function () { remove_menu_page('edit-comments.php'); });
+
+/* Staré adresy z predchádzajúceho webu (Mioweb) – trvalé presmerovanie, aby Google aj návštevníci neskončili na „stránka nenájdená“. */
+add_action('template_redirect', function () {
+	if (!is_404()) return;
+	$p = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+	$mapa = ['preklady' => '/sluzby/', 'jazykove-kurzy' => '/', 'preklady-a-tlmocenie' => '/sluzby/', 'cennik-prekladov' => '/cennik/', 'o-nas' => '/referencie/'];
+	if (isset($mapa[$p])) { wp_safe_redirect(home_url($mapa[$p]), 301); exit; }
+}, 1);
