@@ -1,4 +1,5 @@
 <?php
+if (isset($_GET['sf_json']) && can('admin')) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(sf_api('GET', 'invoices/view/' . (int)$_GET['sf_json'] . '.json')['data'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
 $id = (int)($_GET['id'] ?? 0);
 $o = $id ? q('SELECT o.*, g.nazov org, p.nazov pod, p.rocnik, p.projekt_id FROM objednavka o JOIN organizacia g ON g.id=o.organizacia_id JOIN podujatie p ON p.id=o.podujatie_id WHERE o.id=?', [$id])->fetch() : null;
 if ($id && !$o) go('objednavky');
